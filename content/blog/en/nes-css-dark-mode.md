@@ -2,7 +2,7 @@
 title: "NES.css and a Theme That Actually Toggles"
 date: 2026-03-02
 tags: [css, design, nes-css]
-summary: "Wiring pixel borders and buttons to CSS variables for light and dark themes."
+author: "First (nickname) Last Name"
 ---
 
 [nes.css](https://nostalgic-css.github.io/NES.css/) looks great, but it ships a

@@ -793,6 +793,15 @@ img { max-width: 100%; height: auto; }
   border-top: 3px dashed var(--border-soft);
 }
 
+.math-display {
+  display: block;
+  margin: 1.2em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.math-inline { white-space: nowrap; }
+
 /* ==========================================================================
    CV (web)
    ========================================================================== */

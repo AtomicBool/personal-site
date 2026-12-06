@@ -89,4 +89,4 @@ skills:
   - category:
       zh: "工具"
       en: "Tools"
-    items: ["Git", "Linux", "Markdown", "sentence-transformers"]
+    items: ["Git", "Linux", "Markdown", "transformers"]

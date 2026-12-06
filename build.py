@@ -17,7 +17,6 @@ import json
 import math
 import re
 import shutil
-import sys
 from datetime import date, datetime
 from pathlib import Path
 
@@ -25,9 +24,12 @@ import markdown
 import yaml
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from tools import embed as embed_mod
 from tools.make_pdf import html_to_pdf
+from tools.markdown_math import MathExtension
 
 ROOT = Path(__file__).resolve().parent
+CONTENT = ROOT / "content"
 DOCS = ROOT / "docs"
 BUILD = ROOT / ".build"
 TEMPLATES = ROOT / "templates"
@@ -147,8 +149,9 @@ def render_markdown(source: str, *, lang: str, root: str, s: dict) -> str:
     prepared = env.from_string(source).render(
         root=root, lang=lang, site=site_cfg, s=s
     )
-    md = markdown.Markdown(extensions=MD_EXTENSIONS)
-    return md.convert(prepared)
+    math_ext = MathExtension()
+    md = markdown.Markdown(extensions=[*MD_EXTENSIONS, math_ext])
+    return math_ext.postprocess(md.convert(prepared))
 
 
 def hue_for(slug: str) -> int:
@@ -204,12 +207,18 @@ def parse_post(path: Path, lang: str) -> dict | None:
         tags = [str(t) for t in tags]
 
     summary = str(meta.get("summary") or "").strip()
-    author = str(meta.get("author") or site_cfg.get("author") or site_cfg.get("name") or "")
+    author = str(meta.get("author") or "").strip()
+    if not author:
+        raise SystemExit(
+            f"{path}: missing `author` in frontmatter "
+            f"(the author is configured per post, not in site.yml)"
+        )
     root = "../../"
     s = strings_for(lang)
     html = render_markdown(body, lang=lang, root=root, s=s)
     plain = plain_text(html)
     prose_only = re.sub(r"<pre\b.*?</pre>", " ", html, flags=re.S | re.I)
+    has_math = 'class="math' in html
 
     return {
         "slug": slug,
@@ -223,6 +232,7 @@ def parse_post(path: Path, lang: str) -> dict | None:
         "html": html,
         "plain": plain,
         "excerpt": excerpt_of(plain_text(prose_only)),
+        "has_math": has_math,
         "url": f"{lang}/blog/{slug}.html",
     }
 
@@ -241,60 +251,27 @@ def load_posts(lang: str) -> list[dict]:
     return posts
 
 
-def load_cloud_raw(lang: str) -> dict | None:
-    path = ROOT / "data" / f"cloud-{lang}.json"
-    if not path.exists():
-        return None
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
-        print(f"  [cloud] {lang}: cannot parse {path}: {exc}")
-        return None
-    if not isinstance(data, dict) or not isinstance(data.get("points"), list):
-        print(f"  [cloud] {lang}: {path} has no `points` list")
-        return None
-    return data
-
-
-def build_cloud(lang: str, root: str, posts: list[dict], raw: dict | None) -> dict | None:
+def build_cloud(lang: str, root: str, posts: list[dict],
+                coords: dict[str, tuple[float, float]] | None) -> dict | None:
     cloud_cfg = cfg.get("blog", {}).get("cloud", {})
-    if not cloud_cfg.get("enabled", True):
-        return None
-    if raw is None:
-        if any(p["summary"] for p in posts):
-            print(f"  [cloud] {lang}: data/cloud-{lang}.json missing — "
-                  f"run tools/embed.py (cloud hidden)")
+    if not cloud_cfg.get("enabled", True) or not coords:
         return None
 
-    by_slug = {p["slug"]: p for p in posts}
-    seen: set[str] = set()
     points: list[dict] = []
-    for item in raw.get("points", []):
-        if not isinstance(item, dict):
+    for post in posts:
+        xy = coords.get(post["slug"])
+        if xy is None:
             continue
-        slug = str(item.get("slug") or "")
-        post = by_slug.get(slug)
-        if not post or not post["summary"] or slug in seen:
-            continue
-        try:
-            x = float(item["x"])
-            y = float(item["y"])
-        except (KeyError, TypeError, ValueError):
-            continue
-        seen.add(slug)
+        x, y = xy
         points.append({
-            "x": round(max(-1.0, min(1.0, x)), 4),
-            "y": round(max(-1.0, min(1.0, y)), 4),
+            "x": round(max(-1.0, min(1.0, float(x))), 4),
+            "y": round(max(-1.0, min(1.0, float(y))), 4),
             "title": post["title"],
-            "url": f"{root}{lang}/blog/{slug}.html",
-            "hue": hue_for(slug),
-            "size": size_for(slug),
+            "url": f"{root}{lang}/blog/{post['slug']}.html",
+            "hue": hue_for(post["slug"]),
+            "size": size_for(post["slug"]),
         })
 
-    missing = [p["slug"] for p in posts if p["summary"] and p["slug"] not in seen]
-    if missing:
-        print(f"  [cloud] {lang}: {len(missing)} post(s) with a summary are not "
-              f"in the cloud data — rerun tools/embed.py")
     if len(points) < 2:
         return None
 
@@ -338,6 +315,7 @@ def base_context(lang: str, depth: int, nav: str,
         "nav": nav,
         "page_title": page_title,
         "page_description": description,
+        "page_has_math": False,
         "theme_default": site_cfg.get("default_theme", "auto"),
         "footer_html": footer_html(lang, root, s),
         "year": YEAR,
@@ -420,17 +398,17 @@ load_posts_cache: dict[str, list[dict]] = {}
 def build(args) -> None:
     global cfg, site_cfg, languages, default_lang
 
-    cfg = read_yaml(ROOT / "site.yml")
+    cfg = read_yaml(CONTENT / "site.yml")
     if not cfg:
-        raise SystemExit("site.yml is missing or empty")
+        raise SystemExit("content/site.yml is missing or empty")
     site_cfg = cfg.get("site", {})
     languages = list(site_cfg.get("languages") or [])
     if not languages:
-        raise SystemExit("site.yml: site.languages is empty")
+        raise SystemExit("content/site.yml: site.languages is empty")
     default_lang = site_cfg.get("default_language") or languages[0]
 
-    cv = read_yaml(ROOT / cfg.get("cv", {}).get("file", "cv.yml"))
-    pubs = read_yaml_list(ROOT / "publications.yml")
+    cv = read_yaml(CONTENT / cfg.get("cv", {}).get("file", "cv.yml"))
+    pubs = read_yaml_list(CONTENT / "publications.yml")
 
     page_size = int(cfg.get("blog", {}).get("page_size", 6)) or 6
     recent_n = int(cfg.get("home", {}).get("recent_posts", 3))
@@ -459,6 +437,44 @@ def build(args) -> None:
         posts_index[lang] = {p["slug"]: p for p in posts}
         load_posts_cache[lang] = posts
         write_search_index(lang, posts)
+
+    # ---- embeddings for the point cloud (cached by summary hash) ----------
+    cloud_cfg = cfg.get("blog", {}).get("cloud", {})
+    cloud_enabled = bool(cloud_cfg.get("enabled", True)) and not args.no_embed
+    cloud_coords: dict[str, dict[str, tuple[float, float]]] = {}
+    if cloud_enabled:
+        cloud_posts = {
+            lang: [p for p in posts_by_lang[lang] if p["summary"]]
+            for lang in languages
+        }
+        all_texts = [
+            post["summary"]
+            for lang in languages
+            for post in cloud_posts[lang]
+        ]
+        if all_texts:
+            try:
+                vectors, info = embed_mod.ensure_embeddings(
+                    all_texts, dict(cloud_cfg.get("embed") or {})
+                )
+                print(f"  [embed] {info['provider']} · {info['hits']} hit / "
+                      f"{info['computed']} new · {info['device']}")
+                offset = 0
+                for lang in languages:
+                    lang_posts = cloud_posts[lang]
+                    count = len(lang_posts)
+                    if count:
+                        coords = embed_mod.project_points(
+                            vectors[offset:offset + count]
+                        )
+                        cloud_coords[lang] = {
+                            post["slug"]: (float(x), float(y))
+                            for post, (x, y) in zip(lang_posts, coords)
+                        }
+                    offset += count
+            except Exception as exc:  # noqa: BLE001 - cloud is optional
+                print(f"  [embed] failed: {exc}")
+                print("  [embed] cloud hidden for this build")
 
     for lang in languages:
         posts = posts_by_lang[lang]
@@ -496,7 +512,7 @@ def build(args) -> None:
 
         # ---- home ------------------------------------------------------
         root = "../"
-        intro_path = ROOT / "content" / "pages" / lang / "index.md"
+        intro_path = CONTENT / "pages" / lang / "index.md"
         intro_html = ""
         if intro_path.exists():
             intro_html = render_markdown(
@@ -504,6 +520,7 @@ def build(args) -> None:
             )
         ctx = base_context(lang, 1, "about")
         ctx.update({
+            "page_has_math": 'class="math' in intro_html,
             "headline": pick(site_cfg.get("headline", ""), lang, default_lang),
             "intro_html": intro_html,
             "contacts": site_cfg.get("contacts", []),
@@ -516,7 +533,6 @@ def build(args) -> None:
 
         # ---- blog list + pagination -----------------------------------
         total_pages = max(1, math.ceil(len(posts) / page_size))
-        cloud_raw = load_cloud_raw(lang)
         for page_num in range(1, total_pages + 1):
             depth = 2 if page_num == 1 else 3
             page_root = "../" * depth
@@ -524,7 +540,8 @@ def build(args) -> None:
             page_posts = posts[start:start + page_size]
             cloud = None
             if page_num == 1:
-                cloud = build_cloud(lang, page_root, posts, cloud_raw)
+                cloud = build_cloud(lang, page_root, posts,
+                                    cloud_coords.get(lang))
 
             page_title = blog_title
             page_sub = s.get("post_count", "{n}").format(n=len(posts))
@@ -567,6 +584,7 @@ def build(args) -> None:
         for post in posts:
             ctx = base_context(lang, 2, "blog", post["title"], post["excerpt"])
             ctx["post"] = post
+            ctx["page_has_math"] = post["has_math"]
             attach_language_links(
                 ctx, lang,
                 lambda code, slug=post["slug"]: (
@@ -616,6 +634,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Build the static site into docs/")
     parser.add_argument("--no-pdf", action="store_true",
                         help="skip CV PDF generation")
+    parser.add_argument("--no-embed", action="store_true",
+                        help="skip embeddings and hide the point cloud")
     args = parser.parse_args()
     build(args)
 

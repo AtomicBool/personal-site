@@ -20,6 +20,20 @@
       document.documentElement.dataset.theme = t;
     })();
   </script>
+  {% if page_has_math %}
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['\\(', '\\)']],
+        displayMath: [['\\[', '\\]']]
+      },
+      options: {
+        skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+      }
+    };
+  </script>
+  <script defer src="{{ root }}assets/vendor/tex-svg.js"></script>
+  {% endif %}
   {% block head %}{% endblock %}
 </head>
 <body class="page-{{ nav }}">

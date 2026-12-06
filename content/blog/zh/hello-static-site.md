@@ -2,6 +2,7 @@
 title: "为什么我把博客做成了静态站"
 date: 2026-01-18
 tags: [静态网站, Python, 工具]
+author: "First (nickname) Last Name"
 summary: "用本地脚本生成 HTML，只上传产物，构建过程完全可复现。"
 ---
 

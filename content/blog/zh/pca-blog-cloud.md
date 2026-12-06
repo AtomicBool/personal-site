@@ -2,6 +2,7 @@
 title: "把博客总结投影成一片可放大的点云"
 date: 2026-04-10
 tags: [嵌入, PCA, Canvas]
+author: "First (nickname) Last Name"
 summary: "用句向量加 PCA 把文章铺到二维平面上，再用一个鱼眼放大镜做导航。"
 ---
 
@@ -21,14 +22,15 @@ summary: "用句向量加 PCA 把文章铺到二维平面上。"
 ---
 ```
 
-本地脚本用 Qwen3 embedding 把这些总结编码，再做一次 PCA：
+构建时用 Qwen3 embedding 把没命中缓存的总结编码，再对每种语言做一次 PCA：
 
 ```python
-emb = model.encode(summaries, normalize_embeddings=True)
-xy = PCA(n_components=2).fit_transform(emb)
+vec = cache.get(sha256(summary)) or qwen3_embed(summary)
+xy = pca_2d([cache[sha256(s)] for s in summaries])
 ```
 
-结果写进 `data/cloud-zh.json`，构建时再和文章 slug 对上。
+嵌入按 `sha256(summary)` 缓存在 `data/embedding-cache.json`，所以只改一篇文章
+就只重算一篇。坐标最后再和文章 slug 对上。
 
 ## 放大镜其实是个位移函数
 

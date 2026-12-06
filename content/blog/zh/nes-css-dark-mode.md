@@ -2,7 +2,7 @@
 title: "NES.css 与一套能切换的暗色主题"
 date: 2026-03-02
 tags: [CSS, 设计, nes.css]
-summary: "把像素风的边框和按钮，用 CSS 变量接到明暗两套配色上。"
+author: "First (nickname) Last Name"
 ---
 
 [nes.css](https://nostalgic-css.github.io/NES.css/) 的像素风很好看，但它

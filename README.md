@@ -1,32 +1,30 @@
 # personal-site
 
 本地生成的个人主页 + 博客 + CV 静态站。nes.css 像素风，明暗主题，中英双语，
-博客带即时搜索和 PCA 语义点云。
+博客带即时搜索、LaTeX 公式和 PCA 语义点云。
 
 没有 CI、没有运行时：`python build.py` 把整站写进 `docs/`，发布时只上传
-`docs/` 里的内容。首页、博客、CV、PDF 都是本地算出来的。
+`docs/` 里的内容。首页、博客、CV、PDF、嵌入都是本地算出来的。
 
 ---
 
 ## 快速开始
 
 ```bash
-pip install -r requirements.txt
+# 推荐使用带 torch + transformers 的 conda 环境（本机叫 transformer）
+conda activate transformer
+pip install -r requirements.txt      # 只缺 markdown 的话装它即可
 
-# 1) 生成点云坐标（首次 / 改了 summary 之后）
-python tools/embed.py --provider hash      # 无模型预览模式
-# 或真实语义嵌入（见下文）
-
-# 2) 生成网站
-python build.py
-
-# 3) 本地预览
+python build.py                      # 自动生成嵌入、网页和 CV PDF
 python -m http.server 8000 --directory docs
 # 打开 http://localhost:8000/
 ```
 
+也可以在默认 Python 里直接 `python build.py`：构建会自动找到
+`transformer` 环境，把**缺失的**嵌入交给它算（见“点云”一节）。
+
 > 为什么需要本地服务器：搜索索引是运行时 `fetch` 的，`file://` 下浏览器会拦截。
-> 其他功能（点云、主题、分页）在 `file://` 下也能看。
+> 其他功能（点云、主题、分页、公式）在 `file://` 下也能看。
 
 `build.py` 每次都会**删除并重建** `docs/`，不要手改生成结果。
 
@@ -35,28 +33,33 @@ python -m http.server 8000 --directory docs
 ## 目录结构
 
 ```
-site.yml                 站点配置：语言、导航文案、分页、点云参数
-cv.yml                   CV 内容（网页简化版 + PDF 完整版共用）
-publications.yml         论文列表（首页与 CV 共用）
-content/
-  pages/{lang}/index.md  首页介绍
-  blog/{lang}/*.md       博客文章（文件名即 URL slug）
-  footer.html            footer 的自定义 HTML（Jinja 模板）
-media/                   放图片，生成到 docs/assets/media/
-assets/                  CSS / JS / 本地 nes.css
-templates/               Jinja 模板
-tools/embed.py           总结句 -> 嵌入 -> PCA -> data/cloud-{lang}.json
-tools/make_pdf.py        Edge/Chrome headless 打印 PDF
-data/                    点云坐标（生成物，可提交）
-build.py                 生成 docs/
-docs/                    生成的网站（提交 / 上传这个目录）
+content/                  所有可配置内容
+  site.yml                站点配置：语言、导航文案、分页、点云、嵌入
+  cv.yml                  CV 内容（网页简化版 + PDF 完整版共用）
+  publications.yml        论文列表（首页与 CV 共用）
+  pages/{lang}/index.md   首页介绍
+  blog/{lang}/*.md        博客文章（文件名即 URL slug）
+  footer.html             footer 的自定义 HTML（Jinja 模板）
+media/                    放图片，生成到 docs/assets/media/
+assets/                   CSS / JS / 本地 nes.css / MathJax
+templates/                Jinja 模板
+tools/
+  embed.py                嵌入缓存 + 2D PCA + 可选 CLI
+  embed_backend.py        transformers + torch.accelerator 后端
+  embed_worker.py         给没有 torch 的 Python 调用的子进程
+  markdown_math.py        Markdown 里的 LaTeX 保护
+  make_pdf.py             Edge/Chrome headless 打印 PDF
+data/
+  embedding-cache.json    (sum_hash, embedding) 缓存，可提交
+build.py                  生成 docs/
+docs/                     生成的网站（提交 / 上传这个目录）
 ```
 
 ---
 
 ## 内容
 
-### 站点配置：`site.yml`
+### 站点配置：`content/site.yml`
 
 常用的几项：
 
@@ -74,6 +77,12 @@ blog:
     enabled: true
     lens_radius: 0.30
     magnification: 1.9
+    embed:
+      provider: auto           # auto | transformers | hash
+      model: Qwen/Qwen3-Embedding-0.6B
+      device: auto             # auto -> torch.accelerator
+      python: ""               # 留空自动查找带 torch 的 Python
+      cache: data/embedding-cache.json
 ```
 
 `i18n` 里是界面文案，`{n}` / `{year}` 这类占位符会在构建时替换。
@@ -87,17 +96,18 @@ blog:
 title: "文章标题"
 date: 2026-04-10
 tags: [嵌入, PCA, Canvas]
-author: "Your Name"          # 可选，默认 site.author
+author: "Your Name"          # 必填，每篇文章自己配
 summary: "一句话总结，只用于点云，不会显示在页面上"
 draft: false                 # 可选
 ---
 
-正文用 Markdown 写。
+正文用 Markdown 写，公式用 `$...$` 或 `$$...$$`。
 ```
 
 - 文件名 `pca-blog-cloud.md` → URL `/{lang}/blog/pca-blog-cloud.html`
+- `author` 必须写在每个 md 里；缺了会在构建时报错
 - `draft: true` 不生成页面
-- **`summary: >-` 只用于点云**，文章顶部与卡片都不会显示它
+- **`summary` 只用于点云**，文章顶部与卡片都不会显示它
 - 把 `summary` 注释掉（或删掉），这篇文章就不进入点云，但仍在普通列表里
 - 文章顶部会显示作者、日期、tags；语言由 URL 前缀决定，不额外显示
 
@@ -109,22 +119,36 @@ draft: false                 # 可选
 
 （代码示例里如果要写 `{{`，需要用 Jinja 的方式转义。）
 
+### LaTeX 公式
+
+正文和首页介绍里支持：
+
+```markdown
+行内：$x_i^2$
+块级：$$P \neq NP$$
+```
+
+`tools/markdown_math.py` 会在 Markdown 处理前把公式保护起来（不会把 `_`、`*`
+当成强调，也不会把代码块里的 `$` 当公式），最后再还原成 `\(...\)` / `\[...\]`。
+含公式的页面才会加载本地 vendored 的 `assets/vendor/tex-svg.js`（MathJax 3，SVG 输出），
+其他页面不背这 2MB。
+
 ### 首页介绍与 footer
 
-- `content/pages/{lang}/index.md`：首页名字下面的介绍，支持 `{{ root }}`
+- `content/pages/{lang}/index.md`：首页名字下面的介绍，支持 `{{ root }}` 和公式
 - `content/footer.html`：footer 的整段 HTML，可用 `site` / `s` / `year` / `root` / `lang`；
   想换 footer 样式直接改这个文件。删掉它会退回 `site.yml` 里的默认文案。
 
 ### CV
 
-`cv.yml` 同时驱动网页简化版和 PDF 完整版：
+`content/cv.yml` 同时驱动网页简化版和 PDF 完整版：
 
 - 中英双语字段写成 `{zh: ..., en: ...}`
 - `Experience` 的 `bullets`、`Education` 的 `details` 只出现在 PDF 完整版里
 - 网页版按块排列（Contact / Summary / Experience / Education / Publications / Skills）
 - PDF 是完整单页简历，链接、备注、所有 bullet 都会带上
 
-论文标题等共享内容放在 `publications.yml`，首页、CV 网页、CV PDF 都从这里读。
+论文标题等共享内容放在 `content/publications.yml`，首页、CV 网页、CV PDF 都从这里读。
 
 ### 图片
 
@@ -135,43 +159,51 @@ draft: false                 # 可选
 
 ## 点云（PCA 语义云）
 
-博客第一页顶部的点云来自每篇文章的 `summary`：
+博客第一页顶部的点云来自每篇文章的 `summary`。构建时自动完成，不需要先跑脚本：
 
-```bash
-# 真实嵌入（需要 sentence-transformers；首次会下载模型）
-pip install sentence-transformers
-python tools/embed.py --provider sentence-transformers \
-    --model Qwen/Qwen3-Embedding-0.6B
+1. 读取有 `summary` 的文章
+2. 对 summary 做 SHA-256，命中 `data/embedding-cache.json` 就直接复用向量
+3. 只把**没命中**的 summary 送进 Qwen3 embedding
+4. 每种语言做 PCA 降到 2D，归一化到 `[-1, 1]`，内联进第一页
 
-# 只预览交互效果、不下载模型
-python tools/embed.py --provider hash
-```
-
-脚本会：
-
-1. 读取 `content/blog/{lang}/*.md` 里**有 summary** 的文章
-2. 编码 summary → PCA 降到 2D → 归一化到 `[-1, 1]`
-3. 写 `data/cloud-{lang}.json`
-
-然后 `build.py` 把坐标和文章 slug 对上，生成内联点云数据。点云只在第一页出现；
-没有对应文章、没有 summary、或 slug 对不上的点会被丢弃（构建时会提示）。
-
-交互：鼠标靠近时局部鱼眼放大、显示最近文章的标题，点击方块进入文章。
-点的颜色由 slug 稳定哈希得到，明暗主题下会自动调整亮度。背景色跟随主题。
-
-**改了 summary 记得重跑 `tools/embed.py`**，否则点云位置还是旧的。删掉
-`data/cloud-{lang}.json` 就不显示点云，普通列表不受影响。
-
-也可以用自己的嵌入流程，只要生成同样格式的文件（x/y 在 `[-1, 1]`）：
+缓存长这样，key 就是 summary 的哈希：
 
 ```json
 {
-  "points": [
-    { "slug": "pca-blog-cloud", "x": 0.31, "y": -0.22 },
-    { "slug": "hello-static-site", "x": -0.44, "y": 0.18 }
-  ]
+  "provider": "transformers",
+  "model": "Qwen/Qwen3-Embedding-0.6B",
+  "pairs": {
+    "<sha256(summary)>": [0.0123, -0.0042, ...]
+  }
 }
 ```
+
+所以：
+
+- 只改一篇文章的 summary → 只重算这一篇
+- 新增文章 → 只算新的
+- 什么都没改 → 0 次模型调用，连 torch 都不会 import
+- 想全部重算 → 删掉 `data/embedding-cache.json`
+- 换模型 / 换 provider → 顶层 model 对不上，缓存自动作废
+
+嵌入设备由 `torch.accelerator.current_accelerator()` 决定（本机是 `xpu:0`），
+没有加速器时回落到 CPU；`device: cpu` 可以强制 CPU。
+
+如果当前 Python 没有 torch/transformers，构建会自动找 `transformer` conda 环境，
+用 `tools/embed_worker.py` 子进程计算；也可以在 `blog.cloud.embed.python` 里写死路径。
+`--provider hash` 是无模型预览，`--no-embed` / `blog.cloud.enabled: false` 直接隐藏点云。
+缓存命中时完全不需要 ML 环境。
+
+可选的 CLI 只用来预热缓存和查看坐标（build 会自己做这些）：
+
+```bash
+python tools/embed.py                              # 用 config，补缺失的
+python tools/embed.py --provider hash              # 预览坐标，写单独的 hash 缓存
+python tools/embed.py --lang zh --cache /tmp/x.json
+```
+
+交互：鼠标靠近时局部鱼眼放大、显示最近文章的标题，点击方块进入文章。
+点的颜色由 slug 稳定哈希得到，明暗主题下会自动调整亮度。背景色跟随主题。
 
 ---
 
@@ -183,9 +215,10 @@ Playwright / WeasyPrint：
 ```bash
 python build.py             # 生成网页 + PDF
 python build.py --no-pdf    # 只生成网页
+python build.py --no-embed  # 只隐藏点云，其他照常
 ```
 
-- 自动查找 Edge / Chrome；也可以用 `site.yml` 的 `pdf.browser` 指定路径
+- 自动查找 Edge / Chrome；也可以用 `content/site.yml` 的 `pdf.browser` 指定路径
 - 找不到浏览器或打印失败时，网页上的“下载 PDF”按钮会自动隐藏，构建继续
 - PDF 内容在 `.build/cv-{lang}.html` 里，可用来调试打印样式
 - 换版面：改 `templates/cv_pdf.html` 里的内联 CSS
@@ -195,13 +228,13 @@ python build.py --no-pdf    # 只生成网页
 ## 搜索 / 分页 / 主题 / 语言
 
 - **搜索**：构建时为每种语言生成 `assets/search-{lang}.json`；Header 和博客页的
-  输入框共用一套前端逻辑，聚焦即显示，失焦/点外部关闭，支持 ↑↓/Enter。
+  输入框共用一套前端逻辑，聚焦即显示，点外部关闭，支持 ↑↓/Enter。
 - **分页**：`blog.page_size`；第一页 `/{lang}/blog/index.html`，后续为
   `/{lang}/blog/page/{n}.html`，点云只在第一页。
 - **主题**：`site.default_theme`（`auto` 跟随系统），右上角切换，存在 localStorage。
 - **语言**：URL 前缀 `/zh/`、`/en/`，右上角切换；文章 slug 在两种语言里相同时，
   切换会直接跳到对应文章，否则回到该语言的博客列表。
-  新增语言：在 `site.yml` 的 `languages`/`i18n` 里加一项，再建
+  新增语言：在 `content/site.yml` 的 `languages`/`i18n` 里加一项，再建
   `content/blog/{lang}/` 与 `content/pages/{lang}/index.md`。
 
 ---
@@ -224,6 +257,8 @@ python -m http.server 8000 --directory docs   # 本地过一遍
 ## 依赖说明
 
 - 构建：`PyYAML`、`Markdown`、`Jinja2`（见 `requirements.txt`）
-- 点云：`numpy`、`scikit-learn`
-- 真实嵌入：可选 `sentence-transformers`
+- 嵌入：一个带 `torch` + `transformers` 的 Python（本项目用 conda env `transformer`）；
+  首次会从 Hugging Face 缓存里加载 `Qwen/Qwen3-Embedding-0.6B`
+- 点云投影：纯 Python（不依赖 numpy/sklearn 的 LAPACK），几十篇文章足够快
 - PDF：系统里的 Edge 或 Chrome，无需 Python 包
+- 公式：本地 vendored MathJax 3.2.2 `tex-svg.js`，无需网络

@@ -2,6 +2,7 @@
 title: "Why I Made This Blog a Static Site"
 date: 2026-01-18
 tags: [static-site, python, tooling]
+author: "First (nickname) Last Name"
 summary: "Generate HTML locally, upload only the output, and keep the build reproducible."
 ---
 
