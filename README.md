@@ -24,7 +24,7 @@ python -m http.server 8000 --directory docs
 `transformer` 环境，把**缺失的**嵌入交给它算（见“点云”一节）。
 
 > 为什么需要本地服务器：搜索索引是运行时 `fetch` 的，`file://` 下浏览器会拦截。
-> 其他功能（点云、主题、分页、公式）在 `file://` 下也能看。
+> 其他功能（点云、主题、分页、搜索）在 `file://` 下也能看；公式页面需要能访问 CDN。
 
 `build.py` 每次都会**删除并重建** `docs/`，不要手改生成结果。
 
@@ -41,7 +41,7 @@ content/                  所有可配置内容
   blog/{lang}/*.md        博客文章（文件名即 URL slug）
   footer.html             footer 的自定义 HTML（Jinja 模板）
 media/                    放图片，生成到 docs/assets/media/
-assets/                   CSS / JS / 本地 MathJax
+assets/                   CSS / JS
 templates/                Jinja 模板
 tools/
   embed.py                嵌入缓存 + 2D PCA + 可选 CLI
@@ -139,8 +139,19 @@ draft: false                 # 可选
 
 `tools/markdown_math.py` 会在 Markdown 处理前把公式保护起来（不会把 `_`、`*`
 当成强调，也不会把代码块里的 `$` 当公式），最后再还原成 `\(...\)` / `\[...\]`。
-含公式的页面才会加载本地 vendored 的 `assets/vendor/tex-svg.js`（MathJax 3，SVG 输出），
-其他页面不背这 2MB。
+
+公式渲染用 MathJax 3.2.2，默认从免费 CDN 加载：
+
+```yaml
+math:
+  cdn: "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"
+```
+
+- 只有含公式的页面才加载；`tex-svg.js` 原始 2.1MB，但 CDN 会用 gzip/Brotli，
+  实际传输约 0.5MB
+- 备选：cdnjs（`https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js`）、
+  unpkg；国内镜像直接改 `math.cdn` 即可
+- 想完全离线/自托管：把 `tex-svg.js` 放回 `assets/vendor/`，把 `math.cdn` 设为 `""`
 
 ### 首页介绍与 footer
 
@@ -252,8 +263,9 @@ python build.py --no-embed  # 只隐藏点云，其他照常
 
 ## 发布
 
-`docs/` 就是完整站点：HTML、CSS/JS、MathJax、CV PDF、`docs/data/search-*.{json,js}`
-和 `docs/data/embedding-cache.json` 全在里面，没有外部 CDN 或兄弟目录依赖。
+`docs/` 就是完整站点：HTML、CSS/JS、CV PDF、`docs/data/search-*.{json,js}`
+和 `docs/data/embedding-cache.json` 全在里面；除了公式页面从 CDN 加载 MathJax，
+没有外部依赖。
 它不在 git 里；把 **`docs/` 整个目录**打包上传到静态存储（或另一个 Pages 仓库）
 即可，不需要 Actions。
 
@@ -273,4 +285,4 @@ python -m http.server 8000 --directory docs   # 本地过一遍
   首次会从 Hugging Face 缓存里加载 `Qwen/Qwen3-Embedding-0.6B`
 - 点云投影：纯 Python（不依赖 numpy/sklearn 的 LAPACK），几十篇文章足够快
 - PDF：系统里的 Edge 或 Chrome，无需 Python 包
-- 公式：本地 vendored MathJax 3.2.2 `tex-svg.js`，无需网络
+- 公式：MathJax 3.2.2 `tex-svg.js`，默认走 jsDelivr CDN（需要网络；可改 `math.cdn` 或自托管）

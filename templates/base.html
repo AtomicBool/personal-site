@@ -31,7 +31,11 @@
       }
     };
   </script>
+  {% if math_cdn %}
+  <script defer src="{{ math_cdn }}"></script>
+  {% else %}
   <script defer src="{{ root }}assets/vendor/tex-svg.js"></script>
+  {% endif %}
   {% endif %}
   {% block head %}{% endblock %}
 </head>
