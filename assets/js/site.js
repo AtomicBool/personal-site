@@ -32,6 +32,15 @@
   var indexPromise = null;
 
   function loadIndex() {
+    /* data/search-{lang}.js sets window.SEARCH_INDEX. Loading it with a
+       <script> instead of fetch means search also works when the HTML is
+       opened directly via file://. */
+    if (Array.isArray(window.SEARCH_INDEX)) {
+      return Promise.resolve(window.SEARCH_INDEX);
+    }
+    if (!SITE.searchIndexUrl) {
+      return Promise.resolve([]);
+    }
     if (!indexPromise) {
       indexPromise = fetch(SITE.searchIndexUrl, { credentials: "same-origin" })
         .then(function (res) {

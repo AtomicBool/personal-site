@@ -383,10 +383,14 @@ def write_search_index(lang: str, posts: list[dict]) -> None:
             "text": (post["title"] + " " + " ".join(post["tags"]) + " "
                      + post["plain"])[:8000],
         })
-    out = DOCS / "data" / f"search-{lang}.json"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(entries, ensure_ascii=False, separators=(",", ":")),
-                   encoding="utf-8")
+    payload = json.dumps(entries, ensure_ascii=False, separators=(",", ":"))
+    out_dir = DOCS / "data"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    # JSON for packaging/inspection, plus a tiny script for file://-safe search.
+    (out_dir / f"search-{lang}.json").write_text(payload, encoding="utf-8")
+    (out_dir / f"search-{lang}.js").write_text(
+        "window.SEARCH_INDEX = " + payload + ";\n", encoding="utf-8"
+    )
 
 
 # ---------------------------------------------------------------------------

@@ -50,18 +50,19 @@ tools/
   markdown_math.py        Markdown 里的 LaTeX 保护
   make_pdf.py             Edge/Chrome headless 打印 PDF
 build.py                  生成 docs/
-docs/                     最终输出目录（完整、自包含、可直接打包上传）
+docs/                     最终输出目录（完整、自包含、.gitignore，不跟 git）
   data/
-    search-{lang}.json    搜索索引（生成）
+    search-{lang}.json    搜索索引（生成，打包/检查用）
+    search-{lang}.js      同一份索引的 <script> 版本（file:// 也能搜）
     embedding-cache.json  (sum_hash, embedding) 缓存（生成）
 ```
 
 所有生成物都只在 `docs/` 里；源目录里没有 `data/`、`.build/` 这类散落文件。
 `docs/` 被 wipe 重建时，`docs/data/embedding-cache.json` 会被保留下来继续复用。
 
-`docs/data/*.json` 写进了 `.gitignore`，避免生成的 JSON 污染 git；但它们构建后
-实际存在于 `docs/` 里，打包上传时一起带上。**如果你打算让 GitHub Pages 直接
-从 git 里的 `docs/` 部署**，请去掉 `.gitignore` 里那一行，否则搜索和点云数据不会进仓库。
+`docs/` 整个目录在 `.gitignore` 里，不跟 git。它构建后是完整、自包含的，
+把整个目录打包上传到静态存储（或另一个 Pages 仓库）即可；生成 JSON 也都在
+`docs/data/` 里一起走。
 
 ---
 
@@ -235,7 +236,9 @@ python build.py --no-embed  # 只隐藏点云，其他照常
 
 ## 搜索 / 分页 / 主题 / 语言
 
-- **搜索**：构建时为每种语言生成 `data/search-{lang}.json`；Header 和博客页的
+- **搜索**：构建时为每种语言生成 `data/search-{lang}.json` 和 `data/search-{lang}.js`；
+  页面用 `<script>` 加载 `.js` 版本，所以直接双击 `file://` 打开 HTML 也能搜，
+  不依赖 fetch。Header 和博客页的
   输入框共用一套前端逻辑，聚焦即显示，点外部关闭，支持 ↑↓/Enter。
 - **分页**：`blog.page_size`；第一页 `/{lang}/blog/index.html`，后续为
   `/{lang}/blog/page/{n}.html`，点云只在第一页。
@@ -249,9 +252,10 @@ python build.py --no-embed  # 只隐藏点云，其他照常
 
 ## 发布
 
-`docs/` 就是完整站点：HTML、CSS/JS、MathJax、CV PDF、`docs/data/search-*.json`
+`docs/` 就是完整站点：HTML、CSS/JS、MathJax、CV PDF、`docs/data/search-*.{json,js}`
 和 `docs/data/embedding-cache.json` 全在里面，没有外部 CDN 或兄弟目录依赖。
-把 **`docs/` 整个目录**打包上传（或把里面的内容作为站点根）即可，不需要 Actions。
+它不在 git 里；把 **`docs/` 整个目录**打包上传到静态存储（或另一个 Pages 仓库）
+即可，不需要 Actions。
 
 发布前建议：
 

@@ -47,6 +47,7 @@
   </div>
   {% include "partials/backtop.html" %}
   <script>window.SITE = {{ site_js|tojson }};</script>
+  <script src="{{ root }}data/search-{{ lang }}.js"></script>
   <script src="{{ root }}assets/js/site.js"></script>
   {% block scripts %}{% endblock %}
 </body>
