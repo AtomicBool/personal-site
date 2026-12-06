@@ -50,6 +50,7 @@ tools/
   markdown_math.py        Markdown 里的 LaTeX 保护
   make_pdf.py             Edge/Chrome headless 打印 PDF
 build.py                  生成 docs/
+publish.py                把 docs/ 上传到 GitHub Pages
 docs/                     最终输出目录（完整、自包含、.gitignore，不跟 git）
   data/
     search-{lang}.json    搜索索引（生成，打包/检查用）
@@ -269,7 +270,8 @@ python build.py --no-embed  # 只隐藏点云，其他照常
 和 `docs/data/embedding-cache.json` 全在里面；除了公式页面从 CDN 加载 MathJax，
 没有外部依赖。
 它不在 git 里；把 **`docs/` 整个目录**打包上传到静态存储（或另一个 Pages 仓库）
-即可，不需要 Actions。
+即可，不需要 Actions。站内链接全是相对路径，所以放在 `owner.github.io/<repo>/`
+这种项目页路径下也能直接跑。
 
 发布前建议：
 
@@ -277,6 +279,26 @@ python build.py --no-embed  # 只隐藏点云，其他照常
 python build.py
 python -m http.server 8000 --directory docs   # 本地过一遍
 ```
+
+### 上传到 GitHub Pages
+
+在项目根目录建一个 `publish.yml`：
+
+```yaml
+remote: HTTP格式的github仓库，方便
+branch: gh-pages        # 可选，默认 gh-pages
+```
+
+构建完运行：
+
+```bash
+python build.py
+python publish.py
+```
+
+`publish.py` 把 `docs/` 的内容作为一个 commit 强推到远端分支，不需要 Actions。
+第一次发布后，在仓库 **Settings → Pages → Deploy from a branch** 里选
+`gh-pages` / `(root)` 即可。
 
 ---
 
