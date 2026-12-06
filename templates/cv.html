@@ -7,12 +7,12 @@
     <p class="headline">{{ loc(cv.headline) }}</p>
   </div>
   {% if pdf_available %}
-  <a class="nes-btn cv-pdf-btn" href="{{ root }}{{ lang }}/cv/{{ pdf_name }}" download>{{ s.download_pdf }}</a>
+  <a class="pixel-btn cv-pdf-btn" href="{{ root }}{{ lang }}/cv/{{ pdf_name }}" download>{{ s.download_pdf }}</a>
   {% endif %}
 </header>
 
 <div class="cv-sections">
-  <section class="cv-block nes-container is-rounded">
+  <section class="cv-block">
     <h2>{{ s.cv_contact }}</h2>
     <ul class="cv-contact">
       {% if cv.contact.email %}<li><span>Email</span><a href="mailto:{{ cv.contact.email }}">{{ cv.contact.email }}</a></li>{% endif %}
@@ -23,13 +23,13 @@
     </ul>
   </section>
 
-  <section class="cv-block nes-container is-rounded">
+  <section class="cv-block">
     <h2>{{ s.cv_summary }}</h2>
     <p class="cv-summary">{{ loc(cv.summary) }}</p>
   </section>
 
   {% if cv.experience %}
-  <section class="cv-block nes-container is-rounded">
+  <section class="cv-block">
     <h2>{{ s.cv_experience }}</h2>
     {% for job in cv.experience %}
     <div class="cv-item">
@@ -50,7 +50,7 @@
   {% endif %}
 
   {% if cv.education %}
-  <section class="cv-block nes-container is-rounded">
+  <section class="cv-block">
     <h2>{{ s.cv_education }}</h2>
     {% for edu in cv.education %}
     <div class="cv-item">
@@ -66,7 +66,7 @@
   {% endif %}
 
   {% if pubs %}
-  <section class="cv-block nes-container is-rounded">
+  <section class="cv-block">
     <h2>{{ s.cv_publications }}</h2>
     {% with compact=true %}
       {% include "partials/publications.html" %}
@@ -75,7 +75,7 @@
   {% endif %}
 
   {% if cv.skills %}
-  <section class="cv-block nes-container is-rounded">
+  <section class="cv-block">
     <h2>{{ s.cv_skills }}</h2>
     <ul class="cv-skills">
       {% for group in cv.skills %}

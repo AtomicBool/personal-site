@@ -35,6 +35,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import yaml
@@ -43,13 +44,12 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 CONTENT = ROOT / "content"
-BUILD = ROOT / ".build"
 FM_RE = re.compile(r"^---[ \t]*\n(.*?)\n---[ \t]*\n?", re.S)
 DEFAULT_MODEL = "Qwen/Qwen3-Embedding-0.6B"
 HASH_PROVIDER = "hash"
 HASH_MODEL = "hash-char-ngram"
-DEFAULT_CACHE = "data/embedding-cache.json"
-HASH_CACHE = "data/embedding-cache-hash.json"
+DEFAULT_CACHE = "docs/data/embedding-cache.json"
+HASH_CACHE = str(Path(tempfile.gettempdir()) / "personal-site-embedding-cache-hash.json")
 CACHE_VERSION = 1
 
 _PYTHON_SEARCHED = False
@@ -217,28 +217,28 @@ def _embed_with_worker(texts, cfg, python_path):
             "blog.cloud.embed.python in content/site.yml (or EMBED_PYTHON), "
             "or use provider: hash."
         )
-    BUILD.mkdir(parents=True, exist_ok=True)
-    input_path = BUILD / "embed-input.json"
-    output_path = BUILD / "embed-output.json"
-    payload = {
-        "model": cfg["model"],
-        "device": cfg["device"],
-        "batch_size": cfg["batch_size"],
-        "max_length": cfg["max_length"],
-        "texts": texts,
-    }
-    input_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-    output_path.unlink(missing_ok=True)
-    print(f"[embed] {len(texts)} new embedding(s) via {python}", flush=True)
-    result = subprocess.run(
-        [python, str(ROOT / "tools" / "embed_worker.py"),
-         str(input_path), str(output_path)],
-        cwd=str(ROOT),
-        check=False,
-    )
-    if result.returncode != 0 or not output_path.exists():
-        raise RuntimeError("embedding worker failed; see the traceback above")
-    data = json.loads(output_path.read_text(encoding="utf-8"))
+    with tempfile.TemporaryDirectory(prefix="personal-site-embed-") as tmp:
+        input_path = Path(tmp) / "input.json"
+        output_path = Path(tmp) / "output.json"
+        payload = {
+            "model": cfg["model"],
+            "device": cfg["device"],
+            "batch_size": cfg["batch_size"],
+            "max_length": cfg["max_length"],
+            "texts": texts,
+        }
+        input_path.write_text(json.dumps(payload, ensure_ascii=False),
+                              encoding="utf-8")
+        print(f"[embed] {len(texts)} new embedding(s) via {python}", flush=True)
+        result = subprocess.run(
+            [python, str(ROOT / "tools" / "embed_worker.py"),
+             str(input_path), str(output_path)],
+            cwd=str(ROOT),
+            check=False,
+        )
+        if result.returncode != 0 or not output_path.exists():
+            raise RuntimeError("embedding worker failed; see the traceback above")
+        data = json.loads(output_path.read_text(encoding="utf-8"))
     return data["vectors"], str(data.get("device") or "?")
 
 

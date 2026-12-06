@@ -1,6 +1,6 @@
 # personal-site
 
-本地生成的个人主页 + 博客 + CV 静态站。nes.css 像素风，明暗主题，中英双语，
+本地生成的个人主页 + 博客 + CV 静态站。像素风，明暗主题，中英双语，
 博客带即时搜索、LaTeX 公式和 PCA 语义点云。
 
 没有 CI、没有运行时：`python build.py` 把整站写进 `docs/`，发布时只上传
@@ -41,7 +41,7 @@ content/                  所有可配置内容
   blog/{lang}/*.md        博客文章（文件名即 URL slug）
   footer.html             footer 的自定义 HTML（Jinja 模板）
 media/                    放图片，生成到 docs/assets/media/
-assets/                   CSS / JS / 本地 nes.css / MathJax
+assets/                   CSS / JS / 本地 MathJax
 templates/                Jinja 模板
 tools/
   embed.py                嵌入缓存 + 2D PCA + 可选 CLI
@@ -49,11 +49,19 @@ tools/
   embed_worker.py         给没有 torch 的 Python 调用的子进程
   markdown_math.py        Markdown 里的 LaTeX 保护
   make_pdf.py             Edge/Chrome headless 打印 PDF
-data/
-  embedding-cache.json    (sum_hash, embedding) 缓存，可提交
 build.py                  生成 docs/
-docs/                     生成的网站（提交 / 上传这个目录）
+docs/                     最终输出目录（完整、自包含、可直接打包上传）
+  data/
+    search-{lang}.json    搜索索引（生成）
+    embedding-cache.json  (sum_hash, embedding) 缓存（生成）
 ```
+
+所有生成物都只在 `docs/` 里；源目录里没有 `data/`、`.build/` 这类散落文件。
+`docs/` 被 wipe 重建时，`docs/data/embedding-cache.json` 会被保留下来继续复用。
+
+`docs/data/*.json` 写进了 `.gitignore`，避免生成的 JSON 污染 git；但它们构建后
+实际存在于 `docs/` 里，打包上传时一起带上。**如果你打算让 GitHub Pages 直接
+从 git 里的 `docs/` 部署**，请去掉 `.gitignore` 里那一行，否则搜索和点云数据不会进仓库。
 
 ---
 
@@ -82,7 +90,7 @@ blog:
       model: Qwen/Qwen3-Embedding-0.6B
       device: auto             # auto -> torch.accelerator
       python: ""               # 留空自动查找带 torch 的 Python
-      cache: data/embedding-cache.json
+      cache: docs/data/embedding-cache.json
 ```
 
 `i18n` 里是界面文案，`{n}` / `{year}` 这类占位符会在构建时替换。
@@ -162,7 +170,7 @@ draft: false                 # 可选
 博客第一页顶部的点云来自每篇文章的 `summary`。构建时自动完成，不需要先跑脚本：
 
 1. 读取有 `summary` 的文章
-2. 对 summary 做 SHA-256，命中 `data/embedding-cache.json` 就直接复用向量
+2. 对 summary 做 SHA-256，命中 `docs/data/embedding-cache.json` 就直接复用向量
 3. 只把**没命中**的 summary 送进 Qwen3 embedding
 4. 每种语言做 PCA 降到 2D，归一化到 `[-1, 1]`，内联进第一页
 
@@ -183,7 +191,7 @@ draft: false                 # 可选
 - 只改一篇文章的 summary → 只重算这一篇
 - 新增文章 → 只算新的
 - 什么都没改 → 0 次模型调用，连 torch 都不会 import
-- 想全部重算 → 删掉 `data/embedding-cache.json`
+- 想全部重算 → 删掉 `docs/data/embedding-cache.json`
 - 换模型 / 换 provider → 顶层 model 对不上，缓存自动作废
 
 嵌入设备由 `torch.accelerator.current_accelerator()` 决定（本机是 `xpu:0`），
@@ -198,7 +206,7 @@ draft: false                 # 可选
 
 ```bash
 python tools/embed.py                              # 用 config，补缺失的
-python tools/embed.py --provider hash              # 预览坐标，写单独的 hash 缓存
+python tools/embed.py --provider hash              # 预览坐标，写系统临时目录里的 hash 缓存
 python tools/embed.py --lang zh --cache /tmp/x.json
 ```
 
@@ -220,14 +228,14 @@ python build.py --no-embed  # 只隐藏点云，其他照常
 
 - 自动查找 Edge / Chrome；也可以用 `content/site.yml` 的 `pdf.browser` 指定路径
 - 找不到浏览器或打印失败时，网页上的“下载 PDF”按钮会自动隐藏，构建继续
-- PDF 内容在 `.build/cv-{lang}.html` 里，可用来调试打印样式
+- 打印用的 HTML 在临时目录里生成，构建结束就删掉，不会留在项目里
 - 换版面：改 `templates/cv_pdf.html` 里的内联 CSS
 
 ---
 
 ## 搜索 / 分页 / 主题 / 语言
 
-- **搜索**：构建时为每种语言生成 `assets/search-{lang}.json`；Header 和博客页的
+- **搜索**：构建时为每种语言生成 `data/search-{lang}.json`；Header 和博客页的
   输入框共用一套前端逻辑，聚焦即显示，点外部关闭，支持 ↑↓/Enter。
 - **分页**：`blog.page_size`；第一页 `/{lang}/blog/index.html`，后续为
   `/{lang}/blog/page/{n}.html`，点云只在第一页。
@@ -241,9 +249,9 @@ python build.py --no-embed  # 只隐藏点云，其他照常
 
 ## 发布
 
-`docs/` 就是完整的站点，包含 `.nojekyll`。推送到 `username.github.io` 仓库后，
-把 Pages 的根目录指到 `docs/`（或把 `docs/` 里的内容直接作为仓库根）即可，
-不需要任何 Actions。
+`docs/` 就是完整站点：HTML、CSS/JS、MathJax、CV PDF、`docs/data/search-*.json`
+和 `docs/data/embedding-cache.json` 全在里面，没有外部 CDN 或兄弟目录依赖。
+把 **`docs/` 整个目录**打包上传（或把里面的内容作为站点根）即可，不需要 Actions。
 
 发布前建议：
 

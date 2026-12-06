@@ -17,6 +17,7 @@ import json
 import math
 import re
 import shutil
+import tempfile
 from datetime import date, datetime
 from pathlib import Path
 
@@ -31,7 +32,6 @@ from tools.markdown_math import MathExtension
 ROOT = Path(__file__).resolve().parent
 CONTENT = ROOT / "content"
 DOCS = ROOT / "docs"
-BUILD = ROOT / ".build"
 TEMPLATES = ROOT / "templates"
 
 MD_EXTENSIONS = ["extra", "sane_lists", "toc"]
@@ -325,7 +325,7 @@ def base_context(lang: str, depth: int, nav: str,
         "site_js": {
             "root": root,
             "lang": lang,
-            "searchIndexUrl": f"{root}assets/search-{lang}.json",
+            "searchIndexUrl": f"{root}data/search-{lang}.json",
             "strings": {
                 "recent": s.get("search_recent", ""),
                 "results": s.get("search_results", ""),
@@ -383,7 +383,7 @@ def write_search_index(lang: str, posts: list[dict]) -> None:
             "text": (post["title"] + " " + " ".join(post["tags"]) + " "
                      + post["plain"])[:8000],
         })
-    out = DOCS / "assets" / f"search-{lang}.json"
+    out = DOCS / "data" / f"search-{lang}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(entries, ensure_ascii=False, separators=(",", ":")),
                    encoding="utf-8")
@@ -407,6 +407,17 @@ def build(args) -> None:
         raise SystemExit("content/site.yml: site.languages is empty")
     default_lang = site_cfg.get("default_language") or languages[0]
 
+    # The embedding cache lives inside docs/ so the generated folder is one
+    # self-contained package. docs/ is wiped each build, so preserve the cache
+    # across the wipe.
+    cloud_cfg = cfg.get("blog", {}).get("cloud", {})
+    embed_cfg = dict(cloud_cfg.get("embed") or {})
+    cache_setting = str(embed_cfg.get("cache") or "docs/data/embedding-cache.json")
+    cache_path = Path(cache_setting)
+    if not cache_path.is_absolute():
+        cache_path = ROOT / cache_path
+    cache_backup = cache_path.read_bytes() if cache_path.exists() else None
+
     cv = read_yaml(CONTENT / cfg.get("cv", {}).get("file", "cv.yml"))
     pubs = read_yaml_list(CONTENT / "publications.yml")
 
@@ -422,6 +433,10 @@ def build(args) -> None:
     if DOCS.exists():
         shutil.rmtree(DOCS)
     DOCS.mkdir(parents=True)
+
+    if cache_backup is not None:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_bytes(cache_backup)
 
     shutil.copytree(ROOT / "assets", DOCS / "assets")
     media = ROOT / "media"
@@ -439,7 +454,6 @@ def build(args) -> None:
         write_search_index(lang, posts)
 
     # ---- embeddings for the point cloud (cached by summary hash) ----------
-    cloud_cfg = cfg.get("blog", {}).get("cloud", {})
     cloud_enabled = bool(cloud_cfg.get("enabled", True)) and not args.no_embed
     cloud_coords: dict[str, dict[str, tuple[float, float]]] = {}
     if cloud_enabled:
@@ -454,9 +468,7 @@ def build(args) -> None:
         ]
         if all_texts:
             try:
-                vectors, info = embed_mod.ensure_embeddings(
-                    all_texts, dict(cloud_cfg.get("embed") or {})
-                )
+                vectors, info = embed_mod.ensure_embeddings(all_texts, embed_cfg)
                 print(f"  [embed] {info['provider']} · {info['hits']} hit / "
                       f"{info['computed']} new · {info['device']}")
                 offset = 0
@@ -497,14 +509,16 @@ def build(args) -> None:
                 import traceback
                 traceback.print_exc()
                 raise SystemExit(f"cv_pdf.html failed for {lang}: {exc}") from exc
-            BUILD.mkdir(exist_ok=True)
-            print_html = BUILD / f"cv-{lang}.html"
-            print_html.write_text(markup, encoding="utf-8")
             pdf_path = DOCS / lang / "cv" / pdf_name
             pdf_path.parent.mkdir(parents=True, exist_ok=True)
-            pdf_available, message = html_to_pdf(
-                print_html, pdf_path, browser=pdf_browser
-            )
+            with tempfile.TemporaryDirectory(
+                prefix=f"personal-site-cv-{lang}-"
+            ) as tmp:
+                print_html = Path(tmp) / f"cv-{lang}.html"
+                print_html.write_text(markup, encoding="utf-8")
+                pdf_available, message = html_to_pdf(
+                    print_html, pdf_path, browser=pdf_browser
+                )
             if pdf_available:
                 print(f"  [pdf] {lang}: {pdf_path.relative_to(ROOT)}")
             else:
