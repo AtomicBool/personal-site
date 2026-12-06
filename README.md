@@ -17,6 +17,7 @@ pip install -r requirements.txt      # 只缺 markdown 的话装它即可
 
 # content_example/文件夹下包含了需要的格式文件
 # 重命名哪个文件夹为content/
+# 强烈建议给content/建立一个你自己的仓库, 然后使用目录下那个json工作区，这样vscode都能读到，方便
 
 python build.py                      # 自动生成嵌入、网页和 CV PDF
 python -m http.server 8000 --directory docs
@@ -118,6 +119,8 @@ draft: false                 # 可选
 ```
 
 - 文件名 `pca-blog-cloud.md` → URL `/{lang}/blog/pca-blog-cloud.html`
+- `date` 可以只写日期，也可以带上时间（`2026-04-10 21:30` 或 `2026-04-10T21:30`）；
+  列表和首页的「最近文章」都按这个时间从新到旧排序，同一天的文章也会按具体时间排
 - `author` 必须写在每个 md 里；缺了会在构建时报错
 - `draft: true` 不生成页面
 - **`summary` 只用于点云**，文章顶部与卡片都不会显示它

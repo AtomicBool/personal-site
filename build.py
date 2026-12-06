@@ -18,7 +18,7 @@ import math
 import re
 import shutil
 import tempfile
-from datetime import date, datetime
+from datetime import date, datetime, time
 from pathlib import Path
 
 import markdown
@@ -191,14 +191,25 @@ def parse_post(path: Path, lang: str) -> dict | None:
     if raw_date is None:
         raise SystemExit(f"{path}: missing `date` in frontmatter")
     if isinstance(raw_date, datetime):
-        post_date = raw_date.date()
+        post_datetime = raw_date
     elif isinstance(raw_date, date):
-        post_date = raw_date
+        post_datetime = datetime.combine(raw_date, time.min)
     else:
+        text = str(raw_date).strip()
         try:
-            post_date = date.fromisoformat(str(raw_date).strip()[:10])
-        except ValueError as exc:
-            raise SystemExit(f"{path}: invalid date {raw_date!r}") from exc
+            post_datetime = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            try:
+                post_datetime = datetime.combine(
+                    date.fromisoformat(text[:10]), time.min
+                )
+            except ValueError as exc:
+                raise SystemExit(
+                    f"{path}: invalid date {raw_date!r}"
+                ) from exc
+    # Drop any timezone so posts sort consistently with naive datetimes.
+    post_datetime = post_datetime.replace(tzinfo=None)
+    post_date = post_datetime.date()
 
     tags = meta.get("tags") or []
     if isinstance(tags, str):
@@ -224,6 +235,7 @@ def parse_post(path: Path, lang: str) -> dict | None:
         "slug": slug,
         "title": title,
         "date": post_date,
+        "datetime": post_datetime,
         "date_iso": post_date.isoformat(),
         "date_display": fmt_date(post_date, lang),
         "tags": tags,
@@ -247,7 +259,8 @@ def load_posts(lang: str) -> list[dict]:
         post = parse_post(path, lang)
         if post:
             posts.append(post)
-    posts.sort(key=lambda p: p["date"], reverse=True)
+    posts.sort(key=lambda p: p["slug"])
+    posts.sort(key=lambda p: p["datetime"], reverse=True)
     return posts
 
 
