@@ -11,9 +11,12 @@
 ## 快速开始
 
 ```bash
-# 推荐使用带 torch + transformers 的 conda 环境（本机叫 transformer）
+# 推荐使用带 torch + transformers 的 conda 环境（笔者本机叫 transformer）
 conda activate transformer
 pip install -r requirements.txt      # 只缺 markdown 的话装它即可
+
+# content_example/文件夹下包含了需要的格式文件
+# 重命名哪个文件夹为content/
 
 python build.py                      # 自动生成嵌入、网页和 CV PDF
 python -m http.server 8000 --directory docs
