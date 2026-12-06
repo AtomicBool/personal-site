@@ -14,20 +14,19 @@ site:
   description:
     zh: "描述"
     en: "desc."
+  # 首页展示的联系方式 / 社交链接
+  contacts:
+    - label: Email
+      url: "mailto:you@example.com"
+    - label: GitHub
+      url: "https://github.com/yourname"
+    - label: Google Scholar
+      url: "https://scholar.google.com/"
 
 # LaTeX 公式。MathJax 3.2.2（TeX 输入 + SVG 输出）默认走免费 CDN。
 # 留空则使用本地 assets/vendor/tex-svg.js；换国内镜像时只改这个 URL。
 math:
   cdn: "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"
-
-# 首页展示的联系方式 / 社交链接
-contacts:
-  - label: Email
-    url: "mailto:you@example.com"
-  - label: GitHub
-    url: "https://github.com/yourname"
-  - label: Google Scholar
-    url: "https://scholar.google.com/"
 
 blog:
   page_size: 6
