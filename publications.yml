@@ -1,0 +1,17 @@
+# 论文列表，首页与 CV 共用。
+# 字段：title / authors / venue / year / note / links
+- title: "A Sample Paper About Static Site Generation"
+  authors: "Your Name, A. Coauthor"
+  venue: "Example Conference"
+  year: 2025
+  note: "Spotlight"
+  links:
+    paper: "https://example.com/paper.pdf"
+    code: "https://github.com/yourname/example"
+
+- title: "Another Sample Paper About Embeddings"
+  authors: "Your Name, B. Coauthor, C. Coauthor"
+  venue: "Example Workshop"
+  year: 2024
+  links:
+    paper: "https://example.com/paper2.pdf"

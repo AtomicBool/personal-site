@@ -1,0 +1,8 @@
+<article class="post-card">
+  <a class="post-card-title" href="{{ root }}{{ lang }}/blog/{{ post.slug }}.html">{{ post.title }}</a>
+  <div class="post-card-meta">
+    <time datetime="{{ post.date_iso }}">{{ post.date_display }}</time>
+    {% for tag in post.tags %}<span class="tag">{{ tag }}</span>{% endfor %}
+  </div>
+  {% if post.excerpt %}<p class="post-card-excerpt">{{ post.excerpt }}</p>{% endif %}
+</article>

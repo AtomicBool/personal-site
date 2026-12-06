@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="{{ lang }}" data-theme="{{ theme_default }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if page_title %}{{ page_title }} · {% endif %}{{ site.name }}</title>
+  <meta name="description" content="{{ page_description }}">
+  <link rel="stylesheet" href="{{ root }}assets/vendor/nes.min.css">
+  <link rel="stylesheet" href="{{ root }}assets/css/site.css">
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("theme"); } catch (e) {}
+      if (t !== "light" && t !== "dark") {
+        t = {{ theme_default|tojson }};
+        if (t !== "light" && t !== "dark") {
+          t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  {% block head %}{% endblock %}
+</head>
+<body class="page-{{ nav }}">
+  <div class="site-shell">
+    {% include "partials/header.html" %}
+    <main class="site-main">
+      <div class="container">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+    {% include "partials/footer.html" %}
+  </div>
+  {% include "partials/backtop.html" %}
+  <script>window.SITE = {{ site_js|tojson }};</script>
+  <script src="{{ root }}assets/js/site.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

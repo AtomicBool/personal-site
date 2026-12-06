@@ -1,0 +1,132 @@
+# ===========================================================================
+# 站点配置
+# ===========================================================================
+
+site:
+  name: "First (nickname) Last Name (site.yml)"
+  author: "First (nickname) Last Name of Author (site.yml)"
+  default_language: zh
+  languages: [zh, en]
+  default_theme: auto          # auto | light | dark
+  avatar: ""                   # 可选：assets/media/avatar.png
+  headline:
+    zh: "副标题"
+    en: "headline"
+  description:
+    zh: "描述"
+    en: "desc."
+
+# 首页展示的联系方式 / 社交链接
+contacts:
+  - label: Email
+    url: "mailto:you@example.com"
+  - label: GitHub
+    url: "https://github.com/yourname"
+  - label: Google Scholar
+    url: "https://scholar.google.com/"
+
+blog:
+  page_size: 6
+  title:
+    zh: "博客"
+    en: "Blog"
+  cloud:
+    enabled: true
+    lens_radius: 0.30          # 放大镜半径，相对画布短边
+    magnification: 1.9         # 中心放大倍数
+    show_labels: true
+
+home:
+  recent_posts: 3
+  publications: true
+  publications_count: 4
+
+cv:
+  file: cv.yml
+  generate_pdf: true
+  pdf_name: cv.pdf
+
+# 生成 PDF 用的浏览器；留空则自动查找本机 Edge / Chrome
+pdf:
+  browser: ""
+
+# ---------------------------------------------------------------------------
+# 界面文案。{xxx} 会被格式化替换。
+# ---------------------------------------------------------------------------
+i18n:
+  zh:
+    language_name: 中文
+    nav_about: 关于
+    nav_blog: 博客
+    nav_cv: 简历
+    search_placeholder: 搜索文章...
+    search_recent: 最近文章
+    search_results: 搜索结果
+    search_empty: 输入关键词搜索文章
+    search_no_results: 没有找到匹配的文章
+    search_label: 搜索
+    recent_posts: 最近文章
+    publications: 论文
+    read_article: 阅读全文
+    back_to_blog: 返回博客
+    published_on: 发布于
+    tags: 标签
+    all_posts: 全部文章
+    prev_page: 上一页
+    next_page: 下一页
+    page_number: "第 {n} 页"
+    back_to_top: 返回顶部
+    theme_toggle: 切换主题
+    language: 语言
+    no_posts: 还没有文章。
+    cv_title: 简历
+    cv_contact: 联系方式
+    cv_summary: 个人简介
+    cv_experience: 工作经历
+    cv_education: 教育背景
+    cv_publications: 论文
+    cv_skills: 技能
+    download_pdf: 下载 PDF
+    footer_default: "© {year} {name}"
+    post_count: "共 {n} 篇文章"
+    cloud_hint: "移动鼠标或轻触放大查看，点击点进入文章"
+    last_updated: "更新于 {date}"
+    untitled: 无标题
+  en:
+    language_name: EN
+    nav_about: About
+    nav_blog: Blog
+    nav_cv: CV
+    search_placeholder: Search posts...
+    search_recent: Recent posts
+    search_results: Results
+    search_empty: Type to search posts
+    search_no_results: No matching posts
+    search_label: Search
+    recent_posts: Recent posts
+    publications: Publications
+    read_article: Read
+    back_to_blog: Back to blog
+    published_on: Published
+    tags: Tags
+    all_posts: All posts
+    prev_page: Prev
+    next_page: Next
+    page_number: "Page {n}"
+    back_to_top: Back to top
+    theme_toggle: Toggle theme
+    language: Language
+    no_posts: No posts yet.
+    cv_title: CV
+    cv_contact: Contact
+    cv_summary: Summary
+    cv_experience: Experience
+    cv_education: Education
+    cv_publications: Publications
+    cv_skills: Skills
+    download_pdf: Download PDF
+    footer_default: "© {year} {name}"
+    post_count: "{n} posts"
+    cloud_hint: "Hover or tap to magnify; click a dot to open the post"
+    last_updated: "Updated {date}"
+    untitled: Untitled

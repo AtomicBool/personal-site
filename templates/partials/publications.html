@@ -1,0 +1,19 @@
+<ol class="pub-list{{ ' pub-list-compact' if compact else '' }}">
+  {% for pub in pubs %}
+  <li class="pub">
+    <div class="pub-title">{{ pub.title }}</div>
+    <div class="pub-meta">
+      <span class="pub-authors">{{ pub.authors }}</span> ·
+      <span class="pub-venue">{{ pub.venue }}{% if pub.year %} {{ pub.year }}{% endif %}</span>
+      {% if pub.note %}<span class="pub-note">{{ pub.note }}</span>{% endif %}
+    </div>
+    {% if pub.links %}
+    <div class="pub-links">
+      {% for name, url in pub.links.items() %}
+      <a class="mini-link" href="{{ url }}" target="_blank" rel="noopener">{{ name }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ol>

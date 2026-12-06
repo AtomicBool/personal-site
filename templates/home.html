@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section id="about" class="about">
+  <div class="about-head">
+    {% if site.avatar %}
+    <img class="avatar" src="{{ root }}{{ site.avatar }}" alt="{{ site.name }}" width="96" height="96">
+    {% endif %}
+    <div class="about-text">
+      <h1 class="site-name">{{ site.name }}</h1>
+      <p class="headline">{{ headline }}</p>
+    </div>
+  </div>
+
+  <div class="prose intro">{{ intro_html|safe }}</div>
+
+  <ul class="contact-list">
+    {% for c in contacts %}
+    <li><a class="contact-link" href="{{ c.url }}"{% if c.url.startswith('http') %} target="_blank" rel="noopener"{% endif %}>{{ c.label }}</a></li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% if posts %}
+<section class="home-section">
+  <div class="section-head">
+    <h2>{{ s.recent_posts }}</h2>
+    <a class="more-link" href="{{ root }}{{ lang }}/blog/index.html">{{ s.all_posts }} →</a>
+  </div>
+  <div class="post-list">
+    {% for post in posts %}
+      {% include "partials/post_card.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if publications_enabled %}
+<section class="home-section">
+  <div class="section-head">
+    <h2>{{ s.publications }}</h2>
+  </div>
+  {% with pubs=pubs, compact=true %}
+    {% include "partials/publications.html" %}
+  {% endwith %}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,92 @@
+# ===========================================================================
+# CV 内容。中文/英文用 {zh: ..., en: ...}；单一字符串则两种语言共用。
+# 网页版是简化排版，PDF 版是完整排版，共用这份数据。
+# ===========================================================================
+
+name: "First (nickname) Last Name (cv.yml)"
+
+headline:
+  zh: "副标题 (cv.yml)"
+  en: "headline (cv.yml)"
+
+contact:
+  email: "you@example.com"
+  phone: "+86 000 0000 0000"
+  location:
+    zh: "上海，中国"
+    en: "Shanghai, China"
+  website: "https://example.com"
+  github: "github.com/yourname"
+
+summary:
+  zh: >-
+    这是一段  
+    总结。
+  en: >-
+    Just
+    Summary.
+
+experience:
+  - title:
+      zh: "工作职务 1"
+      en: "Job Title 1"
+    org: "Org 1"
+    location:
+      zh: "上海"
+      en: "Shanghai"
+    start: 2023-01
+    end: Present
+    bullets:
+      zh:
+        - "第一点"
+        - "第二点"
+        - "第三点"
+      en:
+        - "Point1"
+        - "Point2"
+        - "Point3"
+
+  - title:
+      zh: "前端实习生"
+      en: "Frontend Intern"
+    org: "Example Studio"
+    location:
+      zh: "远程"
+      en: "Remote"
+    start: 2022-06
+    end: 2022-09
+    bullets:
+      zh:
+        - "第一点。"
+        - "第二点。"
+      en:
+        - "Point1"
+        - "Point2"
+
+education:
+  - degree:
+      zh: "计算机科学学士"
+      en: "B.Sc. in Computer Science"
+    institution: "Jialidun University"
+    location:
+      zh: "杭州，中国"
+      en: "Hangzhou, China"
+    start: 2019-09
+    end: 2023-06
+    details:
+      zh: "毕业设计: 基于句向量的博客语义检索。GPA 6.7/4.0。"
+      en: "Thesis: semantic blog retrieval with sentence embeddings. GPA 6.7/4.0."
+
+skills:
+  - category:
+      zh: "编程语言"
+      en: "Languages"
+    items: ["Python", "TypeScript", "C++", "SQL"]
+  - category:
+      zh: "前端"
+      en: "Frontend"
+    items: ["HTML / CSS", "vanilla JS", "Canvas", "Jinja"]
+  - category:
+      zh: "工具"
+      en: "Tools"
+    items: ["Git", "Linux", "Markdown", "sentence-transformers"]

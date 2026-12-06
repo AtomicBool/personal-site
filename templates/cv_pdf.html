@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<title>{{ cv.name }} — CV</title>
+<style>
+  @page { size: A4; margin: 15mm 16mm; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif;
+    font-size: 10.2pt;
+    line-height: 1.42;
+    color: #111;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  a { color: #111; text-decoration: none; border-bottom: 0.5px solid #999; }
+  h1 { font-size: 23pt; margin: 0; letter-spacing: 0.4px; }
+  .headline { font-size: 10.5pt; color: #444; margin: 3px 0 5px; }
+  .contact { font-size: 9.1pt; color: #333; line-height: 1.5; }
+  .contact .sep { color: #999; padding: 0 4px; }
+  .rule { border-top: 2px solid #111; margin: 8px 0 0; }
+  section { margin-top: 12px; }
+  h2 {
+    font-size: 10.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.13em;
+    border-bottom: 1.3px solid #111;
+    padding-bottom: 2px;
+    margin: 0 0 6px;
+  }
+  .item { margin-bottom: 8px; page-break-inside: avoid; }
+  .item-head { display: flex; justify-content: space-between; gap: 14px; align-items: baseline; }
+  .item-title { font-weight: 600; font-size: 10.4pt; }
+  .dates { white-space: nowrap; color: #333; font-size: 9.2pt; }
+  .org { color: #333; margin: 1px 0 2px; }
+  ul { margin: 3px 0 0; padding-left: 16px; }
+  li { margin-bottom: 1.6px; }
+  .pub { margin-bottom: 5px; page-break-inside: avoid; }
+  .pub-title { font-weight: 600; }
+  .pub-meta { color: #333; font-size: 9.3pt; }
+  .pub-note { font-style: italic; }
+  .pub-links { font-size: 9.2pt; line-height: 1.6; margin-top: 2px; color: #444; }
+  .pub-links a { border-bottom: none; text-decoration: none; color: #333; }
+  .skills { display: block; }
+  .skill-line { display: flex; gap: 8px; }
+  .skill-line + .skill-line { margin-top: 1px; }
+  .skill-cat { font-weight: 600; min-width: 92px; }
+  footer { margin-top: 16px; padding-top: 4px; border-top: 0.5px solid #bbb; font-size: 8.5pt; color: #666; }
+  .page-break { page-break-before: always; }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{ cv.name }}</h1>
+  <p class="headline">{{ loc(cv.headline) }}</p>
+  <p class="contact">
+    {% if cv.contact.email %}<a href="mailto:{{ cv.contact.email }}">{{ cv.contact.email }}</a>{% endif %}
+    {% if cv.contact.phone %}<span class="sep">·</span>{{ cv.contact.phone }}{% endif %}
+    {% if cv.contact.location %}<span class="sep">·</span>{{ loc(cv.contact.location) }}{% endif %}
+    {% if cv.contact.website %}<span class="sep">·</span><a href="{{ as_url(cv.contact.website) }}">{{ cv.contact.website }}</a>{% endif %}
+    {% if cv.contact.github %}<span class="sep">·</span><a href="{{ as_url(cv.contact.github) }}">{{ cv.contact.github }}</a>{% endif %}
+  </p>
+</header>
+<div class="rule"></div>
+
+{% if cv.summary %}
+<section>
+  <h2>{{ s.cv_summary }}</h2>
+  <p>{{ loc(cv.summary) }}</p>
+</section>
+{% endif %}
+
+{% if cv.experience %}
+<section>
+  <h2>{{ s.cv_experience }}</h2>
+  {% for job in cv.experience %}
+  <div class="item">
+    <div class="item-head">
+      <span class="item-title">{{ loc(job.title) }}</span>
+      <span class="dates">{{ fmt(job.start) }} – {{ fmt(job.end) }}</span>
+    </div>
+    <div class="org">{{ job.org }}{% if job.location %} · {{ loc(job.location) }}{% endif %}</div>
+    {% set bullets = loc(job.bullets) %}
+    {% if bullets %}
+    <ul>{% for b in bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if cv.education %}
+<section>
+  <h2>{{ s.cv_education }}</h2>
+  {% for edu in cv.education %}
+  <div class="item">
+    <div class="item-head">
+      <span class="item-title">{{ loc(edu.degree) }}</span>
+      <span class="dates">{{ fmt(edu.start) }} – {{ fmt(edu.end) }}</span>
+    </div>
+    <div class="org">{{ edu.institution }}{% if edu.location %} · {{ loc(edu.location) }}{% endif %}</div>
+    {% if edu.details %}<p>{{ loc(edu.details) }}</p>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if pubs %}
+<section>
+  <h2>{{ s.cv_publications }}</h2>
+  {% for pub in pubs %}
+  <div class="pub">
+    <div class="pub-title">{{ pub.title }}</div>
+    <div class="pub-meta">{{ pub.authors }} · {{ pub.venue }}{% if pub.year %} {{ pub.year }}{% endif %}{% if pub.note %} · <span class="pub-note">{{ pub.note }}</span>{% endif %}</div>
+    {% if pub.links %}
+    <div class="pub-links">
+      {% for name, url in pub.links.items() %}<a href="{{ url }}">{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if cv.skills %}
+<section>
+  <h2>{{ s.cv_skills }}</h2>
+  <div class="skills">
+    {% for group in cv.skills %}
+    <div class="skill-line"><span class="skill-cat">{{ loc(group.category) }}</span><span>{{ group["items"]|join(', ') }}</span></div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<footer>{{ s.last_updated.format(date=build_date_display) }}</footer>
+</body>
+</html>

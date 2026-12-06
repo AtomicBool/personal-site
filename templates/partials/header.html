@@ -1,0 +1,36 @@
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="{{ root }}{{ lang }}/index.html">{{ site.name }}</a>
+
+    <nav class="site-nav" aria-label="Main">
+      <a class="nav-link{{ ' is-active' if nav == 'about' else '' }}"
+         href="{{ root }}{{ lang }}/index.html#about">{{ s.nav_about }}</a>
+      <a class="nav-link{{ ' is-active' if nav == 'blog' else '' }}"
+         href="{{ root }}{{ lang }}/blog/index.html">{{ s.nav_blog }}</a>
+      <a class="nav-link{{ ' is-active' if nav == 'cv' else '' }}"
+         href="{{ root }}{{ lang }}/cv/index.html">{{ s.nav_cv }}</a>
+    </nav>
+
+    <div class="header-tools">
+      {% include "partials/search.html" %}
+
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle
+              aria-label="{{ s.theme_toggle }}" title="{{ s.theme_toggle }}">
+        <span class="icon-sun" aria-hidden="true">☀</span>
+        <span class="icon-moon" aria-hidden="true">☾</span>
+      </button>
+
+      {% if language_links|length > 1 %}
+      <div class="lang-switch" aria-label="{{ s.language }}">
+        {% for l in language_links %}
+          {% if l.active %}
+          <span class="lang-link is-active" lang="{{ l.code }}">{{ l.label }}</span>
+          {% else %}
+          <a class="lang-link" lang="{{ l.code }}" href="{{ l.url }}">{{ l.label }}</a>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</header>
