@@ -3,7 +3,7 @@ title: "NES.css 与一套能切换的暗色主题"
 date: 2026-03-02
 tags: [CSS, 设计, nes.css]
 author: "First (nickname) Last Name"
-summary: "用本地脚本生成 HTML。"
+summary: "用本地脚本生成 HTML，只上传产物，构建过程完全可复现。"
 ---
 
 [nes.css](https://nostalgic-css.github.io/NES.css/) 的像素风很好看，但它
