@@ -20,6 +20,7 @@ pip install -r requirements.txt      # 只缺 markdown 的话装它即可
 # 强烈建议给content/建立一个你自己的仓库, 然后使用目录下那个json工作区，这样vscode都能读到，方便
 
 python build.py                      # 自动生成嵌入、网页和 CV PDF
+python build.py -c ../my-content     # 用指定文件夹当作 content/（相对当前目录）
 python -m http.server 8000 --directory docs
 # 打开 http://localhost:8000/
 ```
@@ -245,7 +246,11 @@ Playwright / WeasyPrint：
 python build.py             # 生成网页 + PDF
 python build.py --no-pdf    # 只生成网页
 python build.py --no-embed  # 只隐藏点云，其他照常
+python build.py -c DIR      # 从 DIR 读取站点内容（默认 ./content）
 ```
+
+`-c/--content` 的目录结构必须和 `content/` 一样（`site.yml`、`cv.yml`、
+`publications.yml`、`pages/`、`blog/`、`footer.html`）。相对路径按当前工作目录解析。
 
 - 自动查找 Edge / Chrome；也可以用 `content/site.yml` 的 `pdf.browser` 指定路径
 - 找不到浏览器或打印失败时，网页上的“下载 PDF”按钮会自动隐藏，构建继续

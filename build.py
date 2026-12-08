@@ -4,6 +4,7 @@
 Usage:
     python build.py            # full build, including CV PDFs
     python build.py --no-pdf   # skip Edge/Chrome PDF generation
+    python build.py -c DIR     # use DIR instead of ./content
 
 Everything is rendered locally. `docs/` is disposable output: it is deleted
 and recreated on every build.
@@ -250,7 +251,7 @@ def parse_post(path: Path, lang: str) -> dict | None:
 
 
 def load_posts(lang: str) -> list[dict]:
-    folder = ROOT / "content" / "blog" / lang
+    folder = CONTENT / "blog" / lang
     posts: list[dict] = []
     if not folder.exists():
         print(f"  [posts] {lang}: no content/blog/{lang}/ directory")
@@ -300,7 +301,7 @@ def build_cloud(lang: str, root: str, posts: list[dict],
 # page context / rendering
 # ---------------------------------------------------------------------------
 def footer_html(lang: str, root: str, s: dict) -> str:
-    path = ROOT / "content" / "footer.html"
+    path = CONTENT / "footer.html"
     if path.exists():
         source = path.read_text(encoding="utf-8")
         return env.from_string(source).render(
@@ -414,11 +415,19 @@ load_posts_cache: dict[str, list[dict]] = {}
 
 
 def build(args) -> None:
-    global cfg, site_cfg, languages, default_lang
+    global cfg, site_cfg, languages, default_lang, CONTENT
+
+    content_dir = Path(args.content).expanduser()
+    if not content_dir.is_absolute():
+        content_dir = Path.cwd() / content_dir
+    content_dir = content_dir.resolve()
+    if not content_dir.is_dir():
+        raise SystemExit(f"content directory not found: {content_dir}")
+    CONTENT = content_dir
 
     cfg = read_yaml(CONTENT / "site.yml")
     if not cfg:
-        raise SystemExit("content/site.yml is missing or empty")
+        raise SystemExit(f"{CONTENT / 'site.yml'} is missing or empty")
     site_cfg = cfg.get("site", {})
     languages = list(site_cfg.get("languages") or [])
     if not languages:
@@ -447,7 +456,7 @@ def build(args) -> None:
     pdf_browser = cfg.get("pdf", {}).get("browser") or None
     want_pdf = bool(cfg.get("cv", {}).get("generate_pdf", True)) and not args.no_pdf
 
-    print("Building site into docs/ ...")
+    print(f"Building site into docs/ from {CONTENT} ...")
     if DOCS.exists():
         shutil.rmtree(DOCS)
     DOCS.mkdir(parents=True)
@@ -668,6 +677,10 @@ def main() -> None:
                         help="skip CV PDF generation")
     parser.add_argument("--no-embed", action="store_true",
                         help="skip embeddings and hide the point cloud")
+    parser.add_argument("-c", "--content", default="content", metavar="DIR",
+                        help="content directory to build from "
+                             "(default: content; relative to the current "
+                             "directory)")
     args = parser.parse_args()
     build(args)
 

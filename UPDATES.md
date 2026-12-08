@@ -1,3 +1,7 @@
+### 0.91
+- 修复了AI写的bug
+- 增加可选择从什么content文件夹生成
+
 ### 0.9
 - publish.yml现在也在./content/了
 
