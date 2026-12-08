@@ -24,7 +24,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent
 DOCS = ROOT / "docs"
-CONFIG = ROOT / "publish.yml"
+CONFIG = ROOT / "content" / "publish.yml"
 
 
 def git(args: list[str], cwd: Path) -> None:

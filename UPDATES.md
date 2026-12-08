@@ -1,3 +1,6 @@
+### 0.9
+- publish.yml现在也在./content/了
+
 ### 0.8
 - blog可以带具体时间不止日期
 - vscode workspace
