@@ -293,7 +293,7 @@ python -m http.server 8000 --directory docs   # 本地过一遍
 
 ### 上传到 GitHub Pages
 
-在项目根目录建一个 `publish.yml`：
+在内容目录（默认 `content/publish.yml`）建一个 `publish.yml`：
 
 ```yaml
 remote: HTTP格式的github仓库，方便
@@ -306,6 +306,9 @@ branch: gh-pages        # 可选，默认 gh-pages
 python build.py
 python publish.py
 ```
+
+`publish.py` 也支持 `-c DIR`，会从 DIR 里读 `publish.yml`；要和构建时
+`build.py -c DIR` 用同一个目录。
 
 `publish.py` 把 `docs/` 的内容作为一个 commit 强推到远端分支，不需要 Actions。
 第一次发布后，在仓库 **Settings → Pages → Deploy from a branch** 里选

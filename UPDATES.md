@@ -1,6 +1,6 @@
-### 0.91
+### 0.91/0.92
 - 修复了AI写的bug
-- 增加可选择从什么content文件夹生成
+- build.py 和 publish.py 增加 `-c/--content DIR`，可选择从什么文件夹当作 content/ 生成和发布（publish.yml 也从该目录读取）
 
 ### 0.9
 - publish.yml现在也在./content/了
