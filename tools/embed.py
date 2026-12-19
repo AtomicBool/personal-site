@@ -2,14 +2,16 @@
 """Embedding cache + 2D PCA for the blog point cloud.
 
 The build calls `ensure_embeddings()` automatically. Embeddings are cached by
-the SHA-256 of the summary text, so editing one post only recomputes that one:
+the SHA-256 of the summary text, so editing one post only recomputes that one.
+There is one shared cache per project/user (independent of which content
+folder `-c` points at); it is a single float32 .npz file holding one section
+per (provider, model), so different content folders / models never clobber
+each other:
 
-    data/embedding-cache.json
-    {
-      "provider": "transformers",
-      "model": "Qwen/Qwen3-Embedding-0.6B",
-      "pairs": { "<sha256(summary)>": [ ... 1024 floats ... ] }
-    }
+    tmp/embedding-cache.npz
+    meta         JSON: {"version": 2, "sections": [{provider, model, dim}, ...]}
+    hashes_<i>   "<sha256(summary)>" keys for section i
+    vectors_<i>  float32 array of shape (n, dim) for section i
 
 Embedding runs with transformers on the accelerator reported by
 `torch.accelerator.current_accelerator()`. If the current Python has no torch,
@@ -35,22 +37,25 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
+import zipfile
 from pathlib import Path
 
+import numpy as np
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+from tools.tmpdir import project_tempdir, tmp_env  # noqa: E402
 CONTENT = ROOT / "content"
 FM_RE = re.compile(r"^---[ \t]*\n(.*?)\n---[ \t]*\n?", re.S)
 DEFAULT_MODEL = "Qwen/Qwen3-Embedding-0.6B"
 HASH_PROVIDER = "hash"
 HASH_MODEL = "hash-char-ngram"
-DEFAULT_CACHE = "docs/data/embedding-cache.json"
-HASH_CACHE = str(Path(tempfile.gettempdir()) / "personal-site-embedding-cache-hash.json")
-CACHE_VERSION = 1
+DEFAULT_CACHE = "tmp/embedding-cache.npz"
+HASH_CACHE = str(ROOT / "tmp" / "embedding-cache-hash.npz")
+CACHE_VERSION = 2
 
 _PYTHON_SEARCHED = False
 _EMBED_PYTHON: str | None = None
@@ -217,7 +222,7 @@ def _embed_with_worker(texts, cfg, python_path):
             "blog.cloud.embed.python in content/site.yml (or EMBED_PYTHON), "
             "or use provider: hash."
         )
-    with tempfile.TemporaryDirectory(prefix="personal-site-embed-") as tmp:
+    with project_tempdir(prefix="personal-site-embed-") as tmp:
         input_path = Path(tmp) / "input.json"
         output_path = Path(tmp) / "output.json"
         payload = {
@@ -235,6 +240,7 @@ def _embed_with_worker(texts, cfg, python_path):
              str(input_path), str(output_path)],
             cwd=str(ROOT),
             check=False,
+            env=tmp_env(),
         )
         if result.returncode != 0 or not output_path.exists():
             raise RuntimeError("embedding worker failed; see the traceback above")
@@ -264,48 +270,85 @@ def _resolve_path(value, default: str) -> Path:
 
 
 def _empty_cache() -> dict:
-    return {"provider": None, "model": None, "pairs": {}}
+    # sections: (provider, model) -> {"provider", "model", "pairs": {hash: np.ndarray}}
+    return {"sections": {}}
 
 
 def _load_cache(path: Path) -> dict:
     if not path.exists():
         return _empty_cache()
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        with np.load(path, allow_pickle=False) as data:
+            if "meta" not in data.files:
+                raise ValueError("missing meta")
+            meta = json.loads(str(data["meta"].item()))
+            sections: dict = {}
+            for index, item in enumerate(meta.get("sections") or []):
+                provider = str(item.get("provider") or "")
+                model = str(item.get("model") or "")
+                if not provider or not model:
+                    continue
+                hashes = data[f"hashes_{index}"].tolist()
+                vectors = data[f"vectors_{index}"]
+                pairs = {
+                    str(key): np.asarray(vector, dtype=np.float32)
+                    for key, vector in zip(hashes, vectors)
+                }
+                if pairs:
+                    sections[(provider, model)] = {
+                        "provider": provider,
+                        "model": model,
+                        "pairs": pairs,
+                    }
+    except (OSError, ValueError, KeyError, TypeError, EOFError,
+            zipfile.BadZipFile) as exc:
         print(f"[embed] cannot read cache {path}: {exc}; starting fresh",
               flush=True)
         return _empty_cache()
-    if not isinstance(data, dict) or not isinstance(data.get("pairs"), dict):
-        print(f"[embed] cache {path} has an unexpected shape; starting fresh",
-              flush=True)
-        return _empty_cache()
-    return {
-        "provider": data.get("provider"),
-        "model": data.get("model"),
-        "pairs": data["pairs"],
-    }
+    return {"sections": sections}
 
 
-def _save_cache(path: Path, provider: str, model: str, pairs: dict) -> None:
+def _save_cache(path: Path, sections: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload = {
-        "version": CACHE_VERSION,
-        "provider": provider,
-        "model": model,
-        "pairs": pairs,
-    }
+    arrays: dict = {}
+    meta_sections: list[dict] = []
+    for (provider, model), section in sections.items():
+        hashes: list[str] = []
+        vectors: list[np.ndarray] = []
+        dim: int | None = None
+        for key, value in (section.get("pairs") or {}).items():
+            vec = np.asarray(value, dtype=np.float32).reshape(-1)
+            if vec.size == 0:
+                continue
+            if dim is None:
+                dim = int(vec.size)
+            elif vec.size != dim:
+                continue
+            hashes.append(str(key))
+            vectors.append(vec)
+        if not hashes:
+            continue
+        index = len(meta_sections)
+        meta_sections.append({
+            "provider": str(provider),
+            "model": str(model),
+            "dim": dim,
+        })
+        arrays[f"hashes_{index}"] = np.asarray(hashes, dtype=str)
+        arrays[f"vectors_{index}"] = np.stack(vectors)
+    arrays["meta"] = np.asarray(json.dumps(
+        {"version": CACHE_VERSION, "sections": meta_sections},
+        ensure_ascii=False,
+    ))
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(
-        json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
-        encoding="utf-8",
-    )
+    with open(tmp, "wb") as fh:
+        np.savez(fh, **arrays)
     tmp.replace(path)
 
 
 def _cache_dim(pairs: dict) -> int | None:
     for value in pairs.values():
-        if isinstance(value, list) and value:
+        if len(value):
             return len(value)
     return None
 
@@ -330,21 +373,23 @@ def ensure_embeddings(
     batch_size = int(cfg.get("batch_size") or 8)
     max_length = int(cfg.get("max_length") or 2048)
     cache_path = _resolve_path(cache_override or cfg.get("cache"), DEFAULT_CACHE)
-    cache = _load_cache(cache_path)
+    sections = _load_cache(cache_path)["sections"]
 
-    # Pick the provider. `auto` trusts an existing cache so a cache hit needs
-    # neither torch nor a subprocess.
+    # Pick the provider. `auto` trusts an existing matching section so a cache
+    # hit needs neither torch nor a subprocess. Sections of other providers
+    # or models in the same cache file are left untouched.
+    transformer_section = sections.get(("transformers", model))
+    hash_section = sections.get((HASH_PROVIDER, HASH_MODEL))
     if requested == HASH_PROVIDER:
         provider = HASH_PROVIDER
     elif requested == "transformers":
         provider = "transformers"
-    elif cache["provider"] == "transformers":
+    elif transformer_section and transformer_section["pairs"]:
         provider = "transformers"
-    elif cache["provider"] == HASH_PROVIDER:
+    elif hash_section and hash_section["pairs"]:
         # `auto` upgrades a hash preview cache once a real backend exists.
         if _transformers_ready(python_path):
             provider = "transformers"
-            cache = _empty_cache()
         else:
             provider = HASH_PROVIDER
     elif _transformers_ready(python_path):
@@ -356,12 +401,8 @@ def ensure_embeddings(
 
     if provider == HASH_PROVIDER:
         model = HASH_MODEL
-        if cache["provider"] != HASH_PROVIDER:
-            cache = _empty_cache()
-    else:
-        if cache["provider"] != "transformers" or cache["model"] != model:
-            cache = _empty_cache()
-    pairs = dict(cache["pairs"])
+    existing = sections.get((provider, model))
+    pairs = dict(existing["pairs"]) if existing else {}
 
     if not texts:
         return [], {
@@ -378,7 +419,7 @@ def ensure_embeddings(
     missing: list[int] = []
     for i, key in enumerate(keys):
         value = pairs.get(key)
-        if not isinstance(value, list) or not value or (
+        if value is None or not len(value) or (
             dim is not None and len(value) != dim
         ):
             missing.append(i)
@@ -409,8 +450,15 @@ def ensure_embeddings(
                 f"for {len(missing)} texts"
             )
         for index, vector in zip(missing, new_vectors):
-            pairs[keys[index]] = [round(float(value), 6) for value in vector]
-        _save_cache(cache_path, provider, model, pairs)
+            pairs[keys[index]] = np.asarray(
+                [round(float(value), 6) for value in vector], dtype=np.float32
+            )
+        sections[(provider, model)] = {
+            "provider": provider,
+            "model": model,
+            "pairs": pairs,
+        }
+        _save_cache(cache_path, sections)
         print(f"[embed] cache {cache_path}: {hits} hit, {computed} new",
               flush=True)
 

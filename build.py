@@ -18,7 +18,6 @@ import json
 import math
 import re
 import shutil
-import tempfile
 from datetime import date, datetime, time
 from pathlib import Path
 
@@ -29,6 +28,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from tools import embed as embed_mod
 from tools.make_pdf import html_to_pdf
 from tools.markdown_math import MathExtension
+from tools.tmpdir import project_tempdir
 
 ROOT = Path(__file__).resolve().parent
 CONTENT = ROOT / "content"
@@ -434,16 +434,22 @@ def build(args) -> None:
         raise SystemExit("content/site.yml: site.languages is empty")
     default_lang = site_cfg.get("default_language") or languages[0]
 
-    # The embedding cache lives inside docs/ so the generated folder is one
-    # self-contained package. docs/ is wiped each build, so preserve the cache
-    # across the wipe.
+    # The embedding cache lives in ./tmp so it survives the docs/ wipe.
+    # If a config still points it inside docs/, preserve it across the wipe.
     cloud_cfg = cfg.get("blog", {}).get("cloud", {})
     embed_cfg = dict(cloud_cfg.get("embed") or {})
-    cache_setting = str(embed_cfg.get("cache") or "docs/data/embedding-cache.json")
+    cache_setting = str(embed_cfg.get("cache") or "tmp/embedding-cache.npz")
     cache_path = Path(cache_setting)
     if not cache_path.is_absolute():
         cache_path = ROOT / cache_path
-    cache_backup = cache_path.read_bytes() if cache_path.exists() else None
+    cache_resolved = cache_path.resolve()
+    docs_resolved = DOCS.resolve()
+    cache_in_docs = docs_resolved in cache_resolved.parents
+    cache_backup = (
+        cache_path.read_bytes()
+        if cache_in_docs and cache_path.exists()
+        else None
+    )
 
     cv = read_yaml(CONTENT / cfg.get("cv", {}).get("file", "cv.yml"))
     pubs = read_yaml_list(CONTENT / "publications.yml")
@@ -538,7 +544,7 @@ def build(args) -> None:
                 raise SystemExit(f"cv_pdf.html failed for {lang}: {exc}") from exc
             pdf_path = DOCS / lang / "cv" / pdf_name
             pdf_path.parent.mkdir(parents=True, exist_ok=True)
-            with tempfile.TemporaryDirectory(
+            with project_tempdir(
                 prefix=f"personal-site-cv-{lang}-"
             ) as tmp:
                 print_html = Path(tmp) / f"cv-{lang}.html"

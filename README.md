@@ -54,17 +54,24 @@ tools/
   embed_worker.py         给没有 torch 的 Python 调用的子进程
   markdown_math.py        Markdown 里的 LaTeX 保护
   make_pdf.py             Edge/Chrome headless 打印 PDF
+  tmpdir.py               项目内临时目录 ./tmp（所有临时文件都放这里）
 build.py                  生成 docs/
 publish.py                把 docs/ 上传到 GitHub Pages
 docs/                     最终输出目录（完整、自包含、.gitignore，不跟 git）
   data/
     search-{lang}.json    搜索索引（生成，打包/检查用）
     search-{lang}.js      同一份索引的 <script> 版本（file:// 也能搜）
-    embedding-cache.json  (sum_hash, embedding) 缓存（生成）
 ```
 
-所有生成物都只在 `docs/` 里；源目录里没有 `data/`、`.build/` 这类散落文件。
-`docs/` 被 wipe 重建时，`docs/data/embedding-cache.json` 会被保留下来继续复用。
+站点生成物都在 `docs/` 里；临时文件和嵌入缓存放在项目根的 `tmp/`（gitignore）：
+
+```
+tmp/
+  embedding-cache.npz    float32 npz 缓存，按 (provider, model) 分区
+  personal-site-*/       浏览器 profile、embed 子进程 IPC 等临时目录（用完自动清）
+```
+
+系统临时目录（`%TEMP%` / `/tmp`）不再使用；`docs/` 被 wipe 重建也不影响 `tmp/` 里的缓存。
 
 `docs/` 整个目录在 `.gitignore` 里，不跟 git。它构建后是完整、自包含的，
 把整个目录打包上传到静态存储（或另一个 Pages 仓库）即可；生成 JSON 也都在
@@ -97,7 +104,7 @@ blog:
       model: Qwen/Qwen3-Embedding-0.6B
       device: auto             # auto -> torch.accelerator
       python: ""               # 留空自动查找带 torch 的 Python
-      cache: docs/data/embedding-cache.json
+      cache: tmp/embedding-cache.npz
 ```
 
 `i18n` 里是界面文案，`{n}` / `{year}` 这类占位符会在构建时替换。
@@ -190,29 +197,29 @@ math:
 博客第一页顶部的点云来自每篇文章的 `summary`。构建时自动完成，不需要先跑脚本：
 
 1. 读取有 `summary` 的文章
-2. 对 summary 做 SHA-256，命中 `docs/data/embedding-cache.json` 就直接复用向量
+2. 对 summary 做 SHA-256，命中 `tmp/embedding-cache.npz` 就直接复用向量
 3. 只把**没命中**的 summary 送进 Qwen3 embedding
 4. 每种语言做 PCA 降到 2D，归一化到 `[-1, 1]`，内联进第一页
 
-缓存长这样，key 就是 summary 的哈希：
+缓存是单个 `tmp/embedding-cache.npz`（float32，`numpy.savez` 写出），按 `(provider, model)`
+分成多个 section，所以不同 content 文件夹、不同模型共用同一个文件也不会互相覆盖：
 
-```json
-{
-  "provider": "transformers",
-  "model": "Qwen/Qwen3-Embedding-0.6B",
-  "pairs": {
-    "<sha256(summary)>": [0.0123, -0.0042, ...]
-  }
-}
 ```
+meta         JSON: {"version": 2, "sections": [{provider, model, dim}, ...]}
+hashes_<i>   "<sha256(summary)>"
+vectors_<i>  float32 (n, dim)
+```
+
+同一个 summary 哈希在不同 content 文件夹里复用同一向量（同一模型下结果相同），
+整个项目只保留这一份缓存，先跑 `-c` 指向别的 content 目录也不会清掉已有条目。
 
 所以：
 
 - 只改一篇文章的 summary → 只重算这一篇
 - 新增文章 → 只算新的
 - 什么都没改 → 0 次模型调用，连 torch 都不会 import
-- 想全部重算 → 删掉 `docs/data/embedding-cache.json`
-- 换模型 / 换 provider → 顶层 model 对不上，缓存自动作废
+- 想全部重算 → 删掉 `tmp/embedding-cache.npz`
+- 换模型 / 换 provider → 读对应的 section，互不影响；旧 section 保留
 
 嵌入设备由 `torch.accelerator.current_accelerator()` 决定（本机是 `xpu:0`），
 没有加速器时回落到 CPU；`device: cpu` 可以强制 CPU。
@@ -226,8 +233,8 @@ math:
 
 ```bash
 python tools/embed.py                              # 用 config，补缺失的
-python tools/embed.py --provider hash              # 预览坐标，写系统临时目录里的 hash 缓存
-python tools/embed.py --lang zh --cache /tmp/x.json
+python tools/embed.py --provider hash              # 预览坐标，写 ./tmp/embedding-cache-hash.npz
+python tools/embed.py --lang zh --cache tmp/x.npz
 ```
 
 交互：鼠标靠近时局部鱼眼放大、显示最近文章的标题，点击方块进入文章。
@@ -278,8 +285,8 @@ python build.py -c DIR      # 从 DIR 读取站点内容（默认 ./content）
 ## 发布
 
 `docs/` 就是完整站点：HTML、CSS/JS、CV PDF、`docs/data/search-*.{json,js}`
-和 `docs/data/embedding-cache.json` 全在里面；除了公式页面从 CDN 加载 MathJax，
-没有外部依赖。
+全在里面；除了公式页面从 CDN 加载 MathJax，没有外部依赖。（嵌入缓存只在
+本地 `tmp/`，不随站点上传。）
 它不在 git 里；把 **`docs/` 整个目录**打包上传到静态存储（或另一个 Pages 仓库）
 即可，不需要 Actions。站内链接全是相对路径，所以放在 `owner.github.io/<repo>/`
 这种项目页路径下也能直接跑。

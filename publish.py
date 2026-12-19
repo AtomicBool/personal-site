@@ -19,7 +19,6 @@ import argparse
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -27,6 +26,11 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent
 DOCS = ROOT / "docs"
+
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.tmpdir import project_tempdir  # noqa: E402
 
 
 def git(args: list[str], cwd: Path) -> None:
@@ -68,7 +72,7 @@ def main() -> None:
     if not (DOCS / "index.html").is_file():
         sys.exit("docs/index.html not found; run `python build.py` first")
 
-    with tempfile.TemporaryDirectory(prefix="pages-upload-") as tmp:
+    with project_tempdir(prefix="pages-upload-") as tmp:
         work = Path(tmp)
         git(["init", "--quiet", "-b", "site"], work)
         git(["config", "core.autocrlf", "false"], work)

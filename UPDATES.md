@@ -1,3 +1,8 @@
+### 1.0
+- ./tmp下操作embedding cache/git上传/pdf生成
+- 修复了edge浏览器提前退出后pdf生成不了的问题
+- cache按照.npz而不是json存储
+
 ### 0.91/0.92
 - 修复了AI写的bug
 - build.py 和 publish.py 增加 `-c/--content DIR`，可选择从什么文件夹当作 content/ 生成和发布（publish.yml 也从该目录读取）

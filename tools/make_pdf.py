@@ -14,8 +14,14 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
+import time
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.tmpdir import project_tempdir, tmp_env  # noqa: E402
 
 WINDOWS_CANDIDATES = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -81,7 +87,26 @@ def _run(browser: str, profile: Path, pdf: Path, url: str, headless: str,
         stderr=subprocess.PIPE,
         timeout=timeout,
         check=False,
+        env=tmp_env(),
     )
+
+
+def _pdf_ready(pdf: Path) -> bool:
+    try:
+        return pdf.exists() and pdf.stat().st_size > 1000
+    except OSError:
+        return False
+
+
+def _wait_for_pdf(pdf: Path, seconds: float = 8.0) -> bool:
+    """Edge/Chrome may return before the PDF is flushed; give it a moment."""
+    deadline = time.monotonic() + seconds
+    while True:
+        if _pdf_ready(pdf):
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.1)
 
 
 def html_to_pdf(html_path: str | Path, pdf_path: str | Path,
@@ -96,20 +121,27 @@ def html_to_pdf(html_path: str | Path, pdf_path: str | Path,
         return False, "no Edge/Chrome found (set pdf.browser in site.yml)"
 
     pdf_path.parent.mkdir(parents=True, exist_ok=True)
-    pdf_path.unlink(missing_ok=True)
+    try:
+        pdf_path.unlink(missing_ok=True)
+    except OSError as exc:
+        return False, f"cannot overwrite {pdf_path}: {exc}"
     url = html_path.as_uri()
 
     try:
-        with tempfile.TemporaryDirectory(prefix="personal-site-pdf-") as tmp:
-            profile = Path(tmp)
+        with project_tempdir(prefix="personal-site-pdf-") as tmp:
             last_error = ""
-            for headless in ("--headless=new", "--headless"):
+            for attempt, headless in enumerate(("--headless=new", "--headless")):
+                # Fresh profile per attempt: if the previous browser is still
+                # shutting down, a shared --user-data-dir makes the next launch
+                # hand off to it and exit 0 without printing anything.
+                profile = Path(tmp) / f"profile-{attempt}"
+                profile.mkdir(parents=True, exist_ok=True)
                 try:
                     result = _run(executable, profile, pdf_path, url, headless, timeout)
                 except subprocess.TimeoutExpired:
                     last_error = f"browser timed out after {timeout}s"
                     continue
-                if pdf_path.exists() and pdf_path.stat().st_size > 1000:
+                if _wait_for_pdf(pdf_path):
                     return True, "ok"
                 stderr = (result.stderr or b"").decode("utf-8", "replace").strip()
                 last_error = stderr.splitlines()[-1] if stderr else (

@@ -43,7 +43,7 @@ blog:
       model: Qwen/Qwen3-Embedding-0.6B
       device: auto             # auto -> torch.accelerator
       python: ""               # 留空自动查找带 torch 的 Python
-      cache: docs/data/embedding-cache.json   # 跟生成的网页放在一起
+      cache: tmp/embedding-cache.npz          # 项目内共享一份，按 (provider, model) 分区
       batch_size: 8
       max_length: 2048
 
