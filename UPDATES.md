@@ -1,3 +1,6 @@
+### 1.1
+- CV 更多本地化支持
+
 ### 1.0
 - ./tmp下操作embedding cache/git上传/pdf生成
 - 修复了edge浏览器提前退出后pdf生成不了的问题

@@ -3,7 +3,7 @@
 {% block content %}
 <header class="cv-head">
   <div>
-    <h1>{{ cv.name }}</h1>
+    <h1>{{ loc(cv.name) }}</h1>
     <p class="headline">{{ loc(cv.headline) }}</p>
   </div>
   {% if pdf_available %}
@@ -58,7 +58,7 @@
         <h3>{{ loc(edu.degree) }}</h3>
         <span class="cv-dates">{{ fmt(edu.start) }} – {{ fmt(edu.end) }}</span>
       </div>
-      <p class="cv-org">{{ edu.institution }}{% if edu.location %} · {{ loc(edu.location) }}{% endif %}</p>
+      <p class="cv-org">{{ loc(edu.institution) }}{% if edu.location %} · {{ loc(edu.location) }}{% endif %}</p>
       {% if edu.details %}<p class="cv-details">{{ loc(edu.details) }}</p>{% endif %}
     </div>
     {% endfor %}
@@ -81,7 +81,8 @@
       {% for group in cv.skills %}
       <li>
         <span class="skill-cat">{{ loc(group.category) }}</span>
-        <span class="skill-items">{% for item in group["items"] %}<span class="tag">{{ item }}</span>{% endfor %}</span>
+        {% set items = loc(group["items"]) %}
+        <span class="skill-items">{% for item in items %}<span class="tag">{{ loc(item) }}</span>{% endfor %}</span>
       </li>
       {% endfor %}
     </ul>

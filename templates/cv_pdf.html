@@ -53,7 +53,7 @@
 </head>
 <body>
 <header>
-  <h1>{{ cv.name }}</h1>
+  <h1>{{ loc(cv.name) }}</h1>
   <p class="headline">{{ loc(cv.headline) }}</p>
   <p class="contact">
     {% if cv.contact.email %}<a href="mailto:{{ cv.contact.email }}">{{ cv.contact.email }}</a>{% endif %}
@@ -100,7 +100,7 @@
       <span class="item-title">{{ loc(edu.degree) }}</span>
       <span class="dates">{{ fmt(edu.start) }} – {{ fmt(edu.end) }}</span>
     </div>
-    <div class="org">{{ edu.institution }}{% if edu.location %} · {{ loc(edu.location) }}{% endif %}</div>
+    <div class="org">{{ loc(edu.institution) }}{% if edu.location %} · {{ loc(edu.location) }}{% endif %}</div>
     {% if edu.details %}<p>{{ loc(edu.details) }}</p>{% endif %}
   </div>
   {% endfor %}
@@ -129,7 +129,8 @@
   <h2>{{ s.cv_skills }}</h2>
   <div class="skills">
     {% for group in cv.skills %}
-    <div class="skill-line"><span class="skill-cat">{{ loc(group.category) }}</span><span>{{ group["items"]|join(', ') }}</span></div>
+    {% set items = loc(group["items"]) %}
+    <div class="skill-line"><span class="skill-cat">{{ loc(group.category) }}</span><span>{% for item in items %}{{ loc(item) }}{% if not loop.last %}, {% endif %}{% endfor %}</span></div>
     {% endfor %}
   </div>
 </section>

@@ -3,7 +3,9 @@
 # 网页版是简化排版，PDF 版是完整排版，共用这份数据。
 # ===========================================================================
 
-name: "First (nickname) Last Name (cv.yml)"
+name: 
+  zh: "名字 (cv.yml)"
+  en: "First (nickname) Last Name (cv.yml)"
 
 headline:
   zh: "副标题 (cv.yml)"
@@ -67,7 +69,9 @@ education:
   - degree:
       zh: "计算机科学学士"
       en: "B.Sc. in Computer Science"
-    institution: "Jialidun University"
+    institution:
+      zh: "家里蹲大学"
+      en: "Jialidun University"
     location:
       zh: "杭州，中国"
       en: "Hangzhou, China"
@@ -79,14 +83,18 @@ education:
 
 skills:
   - category:
-      zh: "编程语言"
+      zh: "语言"
       en: "Languages"
-    items: ["Python", "TypeScript", "C++", "SQL"]
+    items: ["Claude Code", "Chinese(Native)", "English(~C1)"]
   - category:
-      zh: "前端"
-      en: "Frontend"
-    items: ["HTML / CSS", "vanilla JS", "Canvas", "Jinja"]
+      zh: "数学"
+      en: "Math"
+    items:
+      zh: ["基础线代"]
+      en: ["Basic Linear Algebra"]
   - category:
-      zh: "工具"
-      en: "Tools"
-    items: ["Git", "Linux", "Markdown", "transformers"]
+      zh: "研究兴趣"
+      en: "Research Interest"
+    items:
+      zh: ["记忆检索", "Computer Use", "强化学习与机器人"]
+      en: ["Memory Retrieval", "Computer Use", "Robotics"]
